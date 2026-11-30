@@ -615,3 +615,22 @@ def test_minimax_h3_online_adaln_cache_supports_t2va_then_fl2va_condition_timest
         torch.tensor([0.5, MINIMAX_H3_IMGVID_COND_TIMESTEP, MINIMAX_H3_AUDIO_REF_COND_TIMESTEP], dtype=torch.float32)
     )
     assert idx.tolist() == [1, 2, 3]
+
+
+def test_minimax_h3_sample_video_stages_frames_to_cpu_for_video_processor() -> None:
+    from telefuser.pipelines.minimax_h3.text_encoding import MiniMaxH3TextEncodingStage
+
+    cpu_called = False
+
+    class _FakeAccelFrames(torch.Tensor):
+        def cpu(self):  # type: ignore[override]
+            nonlocal cpu_called
+            cpu_called = True
+            return self.as_subclass(torch.Tensor)
+
+    frames = torch.zeros(24, 16, 32, 3, dtype=torch.uint8).as_subclass(_FakeAccelFrames)
+    sampled, timestamps = MiniMaxH3TextEncodingStage._sample_video(frames)
+    assert cpu_called is True
+    assert type(sampled) is torch.Tensor
+    assert sampled.shape == (2, 3, 16, 32)
+    assert timestamps == [0.25]

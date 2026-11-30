@@ -177,7 +177,10 @@ class MiniMaxH3TextEncodingStage(BaseStage):
     def _sample_video(frames: torch.Tensor) -> tuple[torch.Tensor, list[float]]:
         if frames.ndim != 4 or frames.shape[-1] != 3 or frames.shape[0] == 0:
             raise ValueError("reference video frames must be non-empty [T,H,W,3]")
-        sampled = frames[::12]
+        # ParallelWorker moves list[Tensor] kwargs onto the worker accelerator;
+        # stage the subsampled frames on CPU so Qwen video_processor's >8-D
+        # patch-grid permute/contiguous avoids CANN's 8-D tensor limit on NPU.
+        sampled = frames[::12].cpu()
         timestamps = [index / 2.0 for index in range(int(sampled.shape[0]))]
         if len(timestamps) % 2:
             timestamps.append(timestamps[-1])
