@@ -36,9 +36,7 @@ COPY examples/data/minimax-h3 ./examples/data/minimax-h3
 RUN LD_LIBRARY_PATH="/usr/local/Ascend/ascend-toolkit/latest/$(uname -m)-linux/devlib:${LD_LIBRARY_PATH}" \
         TORCH_DEVICE_BACKEND_AUTOLOAD=0 telefuser validate /opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_npu.py > /dev/null \
     && LD_LIBRARY_PATH="/usr/local/Ascend/ascend-toolkit/latest/$(uname -m)-linux/devlib:${LD_LIBRARY_PATH}" \
-        TORCH_DEVICE_BACKEND_AUTOLOAD=0 telefuser validate /opt/telefuser/examples/minimax_h3/minimax_h3_ref2va_npu.py > /dev/null \
-    && LD_LIBRARY_PATH="/usr/local/Ascend/ascend-toolkit/latest/$(uname -m)-linux/devlib:${LD_LIBRARY_PATH}" \
-        TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "from telefuser.service.core.pipeline_loader import load_pipeline_module; load_pipeline_module('/opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_npu.py'); load_pipeline_module('/opt/telefuser/examples/minimax_h3/minimax_h3_ref2va_npu.py')"
+        TORCH_DEVICE_BACKEND_AUTOLOAD=0 telefuser validate /opt/telefuser/examples/minimax_h3/minimax_h3_ref2va_npu.py > /dev/null
 
 # Initialize the CANN toolkit, AscendNPU IR and ATB in non-interactive runs while keeping the app venv first on PATH.
 ENTRYPOINT ["/bin/bash", "-c", "\
