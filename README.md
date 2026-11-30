@@ -294,6 +294,12 @@ telefuser/
 | `Z-Image` | T2I | [examples/z_image/README.md](examples/z_image/README.md) |
 | `Flux2 Klein` | T2I | [examples/flux2_klein/README.md](examples/flux2_klein/README.md) |
 
+### Music Generation
+
+| Pipeline | Task | Notes |
+|----------|------|-------|
+| `MiniMax Music3` | Lyrics + description to stereo music | ModuleManager-backed AR, Flow Matching and vocoder stages; see [examples/minimax_music3/README.md](examples/minimax_music3/README.md) |
+
 See [examples/README.md](examples/README.md) for the example runner and baseline comparison workflow.
 
 ## Documentation

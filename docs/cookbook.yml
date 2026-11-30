@@ -165,6 +165,13 @@ pages:
       zh: PAN2 验证记录
     sources:
       en: examples/pan2/VALIDATION.md
+  - slug: minimax-music3
+    category: audio-video
+    title:
+      en: MiniMax Music3
+      zh: MiniMax Music3 音乐生成
+    sources:
+      en: examples/minimax_music3/README.md
 guides:
   - category: services
     title:
