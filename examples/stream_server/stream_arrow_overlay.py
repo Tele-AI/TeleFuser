@@ -14,7 +14,6 @@ Usage:
 from __future__ import annotations
 
 import asyncio
-import base64
 import time
 import uuid
 from collections.abc import AsyncGenerator
@@ -195,13 +194,15 @@ class ArrowOverlayService:
             bgr = self._frames[idx % src_len].copy()
             bgr = _draw_dpad(bgr, state.pressed_keys)
 
-            _, buf = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 85])
-            b64 = base64.b64encode(buf.tobytes()).decode("ascii")
+            rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
             yield {
                 "type": "chunk",
                 "index": chunk_idx,
-                "frames_b64": [b64],
+                "frames_rgb24": rgb.tobytes(),
+                "frame_width": rgb.shape[1],
+                "frame_height": rgb.shape[0],
+                "frame_count": 1,
                 "fps": fps,
                 "timestamp": time.time(),
             }

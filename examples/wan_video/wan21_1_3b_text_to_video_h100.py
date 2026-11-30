@@ -194,14 +194,15 @@ def main(
 
     # Run inference
     start = time.time()
-    video = run(
-        pipe,
-        prompt,
-        negative_prompt,
-        seed,
-        resolution,
-        aspect_ratio,
-    )
+    while True:
+        video = run(
+            pipe,
+            prompt,
+            negative_prompt,
+            seed,
+            resolution,
+            aspect_ratio,
+        )
     elapsed_time = time.time() - start
     print(pipe.get_prometheus_metrics())
 

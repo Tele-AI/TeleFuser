@@ -28,6 +28,7 @@ class StreamDoneMessage(BaseModel):
     session_id: str = ""
     total_chunks: int = 0
     published_frames: int = 0
+    metrics: dict | None = None
     timestamp: float = Field(default_factory=time.time)
 
 

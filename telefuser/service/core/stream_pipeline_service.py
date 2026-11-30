@@ -17,6 +17,7 @@ with its own event loop so the server's main loop stays responsive.
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import inspect
 import threading
 import time
@@ -54,6 +55,7 @@ from .pipeline_loader import (
 STREAM_MODE_SERVER_PUSH = "server_push"
 STREAM_MODE_BIDIRECTIONAL = "bidirectional"
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+_STREAM_OUTPUT_QUEUE_CAPACITY = 2
 
 # ---------------------------------------------------------------------------
 # Service protocols – pipeline authors implement one of these
@@ -244,8 +246,26 @@ class StreamPipelineService:
             raise RuntimeError(f"stream_task requires ServerPushService, got {type(self.service).__name__}")
 
         main_loop = asyncio.get_running_loop()
-        out_queue: asyncio.Queue[dict | BaseException | None] = asyncio.Queue()
+        out_queue: asyncio.Queue[dict | BaseException | None] = asyncio.Queue(maxsize=_STREAM_OUTPUT_QUEUE_CAPACITY)
         stop_event = threading.Event()
+
+        def _put_from_worker(item: dict | BaseException | None) -> bool:
+            """Put one item into the bounded main-loop queue with cancellation polling."""
+            try:
+                pending = asyncio.run_coroutine_threadsafe(out_queue.put(item), main_loop)
+            except RuntimeError:
+                return False
+
+            while not stop_event.is_set():
+                try:
+                    pending.result(timeout=0.05)
+                    return True
+                except concurrent.futures.TimeoutError:
+                    continue
+                except (concurrent.futures.CancelledError, RuntimeError):
+                    return False
+            pending.cancel()
+            return False
 
         def _run() -> None:
             loop = asyncio.new_event_loop()
@@ -259,12 +279,13 @@ class StreamPipelineService:
                 async for chunk in self.service.serve(task_data):
                     if stop_event.is_set():
                         break
-                    main_loop.call_soon_threadsafe(out_queue.put_nowait, chunk)
+                    if not _put_from_worker(chunk):
+                        break
             except Exception as exc:
                 if not stop_event.is_set():
-                    main_loop.call_soon_threadsafe(out_queue.put_nowait, exc)
+                    _put_from_worker(exc)
             finally:
-                main_loop.call_soon_threadsafe(out_queue.put_nowait, None)
+                _put_from_worker(None)
 
         thread = threading.Thread(target=_run, daemon=True, name="stream-task")
         thread.start()

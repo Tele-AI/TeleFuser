@@ -1,8 +1,8 @@
 """Stream pipeline: replay a local video file as server-push chunks.
 
 Reads a video (with optional audio) into memory at startup, then streams
-frame chunks at configurable pacing.  Audio is included as raw PCM16
-base64 when the source contains an audio track.
+frame chunks at configurable pacing. Audio uses packed PCM16 bytes when the
+source contains an audio track.
 
 Usage:
     telefuser stream-serve examples/stream_server/stream_video_replay.py \
@@ -16,13 +16,11 @@ Usage:
 from __future__ import annotations
 
 import asyncio
-import base64
 import time
 from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import av
-import cv2
 import numpy as np
 
 VIDEO_PATH = str(Path(__file__).parent / "data" / "liveact_1.mp4")
@@ -44,7 +42,6 @@ class VideoReplayService:
         self._frames_per_chunk = frames_per_chunk
         self._fps = fps
         self._frames: list[np.ndarray] = []
-        self._frames_b64: list[str] = []
         self._audio_pcm: np.ndarray | None = None
         self._audio_sample_rate = AUDIO_SAMPLE_RATE
 
@@ -52,8 +49,7 @@ class VideoReplayService:
         container = av.open(self._video_path)
 
         for frame in container.decode(video=0):
-            bgr = frame.to_ndarray(format="bgr24")
-            self._frames.append(bgr)
+            self._frames.append(frame.to_ndarray(format="rgb24"))
 
         if container.streams.audio:
             resampler = av.AudioResampler(format="s16", layout="mono", rate=AUDIO_SAMPLE_RATE)
@@ -68,10 +64,6 @@ class VideoReplayService:
 
         container.close()
 
-        for bgr in self._frames:
-            _, buf = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 85])
-            self._frames_b64.append(base64.b64encode(buf.tobytes()).decode("ascii"))
-
         audio_info = ""
         if self._audio_pcm is not None:
             audio_info = f", {len(self._audio_pcm)} audio samples ({len(self._audio_pcm) / AUDIO_SAMPLE_RATE:.1f}s @ {AUDIO_SAMPLE_RATE}Hz)"
@@ -79,7 +71,6 @@ class VideoReplayService:
 
     def stop(self) -> None:
         self._frames.clear()
-        self._frames_b64.clear()
         self._audio_pcm = None
 
     async def serve(self, request: dict) -> AsyncGenerator[dict, None]:
@@ -100,16 +91,17 @@ class VideoReplayService:
             remaining = target_frames - emitted
             n_frames = min(self._frames_per_chunk, remaining)
 
-            encoded = []
-            for i in range(n_frames):
-                encoded.append(self._frames_b64[(emitted + i) % src_len])
+            selected_frames = [self._frames[(emitted + i) % src_len] for i in range(n_frames)]
             await asyncio.sleep(1.33)
 
             first_frame = self._frames[(emitted) % src_len]
             chunk: dict = {
                 "type": "chunk",
                 "index": chunk_idx,
-                "frames_b64": encoded,
+                "frames_rgb24": b"".join(frame.tobytes() for frame in selected_frames),
+                "frame_width": first_frame.shape[1],
+                "frame_height": first_frame.shape[0],
+                "frame_count": n_frames,
                 "num_frames": n_frames,
                 "fps": self._fps,
                 "resolution": f"{first_frame.shape[1]}x{first_frame.shape[0]}",
@@ -125,7 +117,7 @@ class VideoReplayService:
                 audio_end = min(audio_end, audio_len)
                 audio_slice = self._audio_pcm[audio_start:audio_end]
                 if len(audio_slice) > 0:
-                    chunk["audio_b64"] = base64.b64encode(audio_slice.tobytes()).decode("ascii")
+                    chunk["audio_pcm16"] = audio_slice.tobytes()
                     chunk["audio_sample_rate"] = self._audio_sample_rate
                     chunk["audio_channels"] = 1
 

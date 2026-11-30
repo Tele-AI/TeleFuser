@@ -64,6 +64,28 @@ The
 checked-in LingBot-World-Fast and LingBot-World v2 services support multiple retained sessions and serialize their
 model chunks with a shared execution lease. Other bidirectional services must provide their own concurrency policy.
 
+## Media chunk payloads
+
+Pipeline services may return native frames through `frames`, or use packed binary payloads for the worker media
+bridge. The binary form avoids JSON and base64 work between the pipeline and LiveKit worker.
+
+```python
+{
+    "type": "chunk",
+    "frames_rgb24": packed_rgb_bytes,
+    "frame_width": 832,
+    "frame_height": 480,
+    "frame_count": 4,
+    "audio_pcm16": pcm16_bytes,
+    "audio_sample_rate": 48_000,
+    "audio_channels": 1,
+}
+```
+
+`frames_rgb24` stores tightly packed RGB24 frames in frame order. `audio_pcm16` stores interleaved signed 16-bit
+PCM samples. The worker removes binary fields from status messages. Existing `frames_b64` and `audio_b64` payloads
+remain supported for compatibility.
+
 Before admission starts, LingBot allocates fixed DiT self/cross-attention KV slots and VAE encoder/decoder temporal
 cache slots for the calculated capacity. Warmup records the VAE cache-entry layouts; each fixed VAE slot includes 10%
 shape headroom. Creating and closing a session only acquires and returns slots, so retained cache storage is not

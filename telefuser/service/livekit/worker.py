@@ -26,6 +26,7 @@ _CONTROLLER_JOIN_TIMEOUT_SECONDS = 60.0
 _VIDEO_DRAIN_GRACE_SECONDS = 0.5
 _DELIVERY_ACK_TIMEOUT_SECONDS = 15.0
 _VIDEO_TRACK_SUBSCRIPTION_GRACE_SECONDS = 2.0
+_CONTROL_QUEUE_CAPACITY = 64
 
 
 class WorkerEventSink(Protocol):
@@ -120,6 +121,21 @@ class LiveKitWorker:
         self._pipeline_session_id: str | None = None
         self._delivery_ack_event = asyncio.Event()
         self._stop_event = asyncio.Event()
+        self._control_queue: asyncio.Queue[tuple[dict[str, Any], float] | None] | None = None
+        self._control_consumer_task: asyncio.Task[None] | None = None
+        self._control_loop: asyncio.AbstractEventLoop | None = None
+        self._control_received = 0
+        self._control_processed = 0
+        self._control_dropped = 0
+        self._control_queue_max_depth = 0
+        self._control_callback_seconds_total = 0.0
+        self._control_callback_seconds_max = 0.0
+        self._control_processing_seconds_total = 0.0
+        self._control_processing_seconds_max = 0.0
+        self._control_queue_wait_seconds_total = 0.0
+        self._control_queue_wait_seconds_max = 0.0
+        self._media_decode_seconds_total = 0.0
+        self._media_decode_seconds_max = 0.0
 
     async def start(self, *, skip_validation: bool = False) -> None:
         """Load the stream pipeline owned by this worker."""
@@ -141,6 +157,13 @@ class LiveKitWorker:
         self._delivery_ack_event.clear()
         self._active_session_id = record.session_id
         self._stop_event.clear()
+        self._control_loop = asyncio.get_running_loop()
+        self._control_queue = asyncio.Queue(maxsize=_CONTROL_QUEUE_CAPACITY)
+        self._control_consumer_task = asyncio.create_task(
+            self._consume_control_messages(),
+            name=f"control-consumer-{record.session_id}",
+        )
+        self._reset_transport_metrics()
         error: str | None = None
         try:
             self.event_sink.on_worker_status(self.worker_id, "joining_room")
@@ -216,6 +239,7 @@ class LiveKitWorker:
                     ).model_dump(mode="json")
                 )
         finally:
+            await self._stop_control_consumer()
             await self._close_active_session()
             self.event_sink.on_session_finished(self.worker_id, record.session_id, error)
 
@@ -226,7 +250,7 @@ class LiveKitWorker:
         self._stop_event.set()
         if self._pipeline_session_id is not None:
             with contextlib.suppress(Exception):
-                self.pipeline_adapter.push_chunk(self._pipeline_session_id, {"type": "stop"})
+                await asyncio.to_thread(self.pipeline_adapter.push_chunk, self._pipeline_session_id, {"type": "stop"})
 
     def _enable_publisher_frame_tracking(self) -> bool:
         pipeline_session_id = self._pipeline_session_id
@@ -287,6 +311,7 @@ class LiveKitWorker:
         topic: str,
         sender_identity: str,
     ) -> None:
+        callback_started = time.perf_counter()
         if self._pipeline_session_id is None:
             return
         try:
@@ -304,13 +329,124 @@ class LiveKitWorker:
         if chunk.get("type") == "delivery_ack":
             self._delivery_ack_event.set()
             return
+        loop = self._control_loop
+        if loop is None or self._control_queue is None:
+            return
+        try:
+            loop.call_soon_threadsafe(self._enqueue_control_message, chunk, callback_started)
+        except RuntimeError:
+            return
 
-        control_callback = getattr(self.event_sink, "on_control_received", None)
-        if callable(control_callback):
-            control_callback(self.worker_id, record.session_id)
-        self.pipeline_adapter.push_chunk(self._pipeline_session_id, chunk)
-        if chunk.get("type") == "stop":
-            self._stop_event.set()
+        callback_seconds = time.perf_counter() - callback_started
+        self._control_callback_seconds_total += callback_seconds
+        self._control_callback_seconds_max = max(self._control_callback_seconds_max, callback_seconds)
+        self._control_received += 1
+
+    def _enqueue_control_message(self, chunk: dict[str, Any], received_at: float) -> None:
+        """Enqueue a validated control message without blocking the LiveKit callback."""
+        queue = self._control_queue
+        if queue is None:
+            return
+        try:
+            queue.put_nowait((chunk, received_at))
+        except asyncio.QueueFull:
+            self._control_dropped += 1
+            if chunk.get("type") == "stop":
+                while True:
+                    try:
+                        queue.get_nowait()
+                    except asyncio.QueueEmpty:
+                        break
+                queue.put_nowait((chunk, received_at))
+            else:
+                logger.warning(
+                    "Control queue is full, dropping message: worker=%s session=%s type=%s",
+                    self.worker_id,
+                    self._active_session_id,
+                    chunk.get("type"),
+                )
+        self._control_queue_max_depth = max(self._control_queue_max_depth, queue.qsize())
+
+    async def _consume_control_messages(self) -> None:
+        """Consume controls in order outside the LiveKit callback path."""
+        queue = self._control_queue
+        if queue is None:
+            return
+        while True:
+            item = await queue.get()
+            if item is None:
+                return
+            chunk, received_at = item
+            processing_started = time.perf_counter()
+            queue_wait_seconds = max(0.0, processing_started - received_at)
+            try:
+                control_callback = getattr(self.event_sink, "on_control_received", None)
+                if callable(control_callback):
+                    control_callback(self.worker_id, self._active_session_id or "")
+                pipeline_session_id = self._pipeline_session_id
+                if pipeline_session_id is not None:
+                    await asyncio.to_thread(self.pipeline_adapter.push_chunk, pipeline_session_id, chunk)
+                if chunk.get("type") == "stop":
+                    self._stop_event.set()
+            except Exception:
+                self._stop_event.set()
+                logger.exception(
+                    "Control message processing failed: worker=%s session=%s type=%s",
+                    self.worker_id,
+                    self._active_session_id,
+                    chunk.get("type"),
+                )
+            processing_seconds = time.perf_counter() - processing_started
+            self._control_processed += 1
+            self._control_processing_seconds_total += processing_seconds
+            self._control_processing_seconds_max = max(self._control_processing_seconds_max, processing_seconds)
+            self._control_queue_wait_seconds_total += queue_wait_seconds
+            self._control_queue_wait_seconds_max = max(self._control_queue_wait_seconds_max, queue_wait_seconds)
+
+    async def _stop_control_consumer(self) -> None:
+        task = self._control_consumer_task
+        queue = self._control_queue
+        self._control_consumer_task = None
+        self._control_queue = None
+        self._control_loop = None
+        if task is None:
+            return
+        if queue is not None:
+            with contextlib.suppress(asyncio.QueueFull):
+                queue.put_nowait(None)
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+    def _reset_transport_metrics(self) -> None:
+        self._control_received = 0
+        self._control_processed = 0
+        self._control_dropped = 0
+        self._control_queue_max_depth = 0
+        self._control_callback_seconds_total = 0.0
+        self._control_callback_seconds_max = 0.0
+        self._control_processing_seconds_total = 0.0
+        self._control_processing_seconds_max = 0.0
+        self._control_queue_wait_seconds_total = 0.0
+        self._control_queue_wait_seconds_max = 0.0
+        self._media_decode_seconds_total = 0.0
+        self._media_decode_seconds_max = 0.0
+
+    def _transport_metrics(self) -> dict[str, float | int]:
+        return {
+            "control_received": self._control_received,
+            "control_processed": self._control_processed,
+            "control_dropped": self._control_dropped,
+            "control_queue_max_depth": self._control_queue_max_depth,
+            "control_callback_seconds_total": self._control_callback_seconds_total,
+            "control_callback_seconds_max": self._control_callback_seconds_max,
+            "control_processing_seconds_total": self._control_processing_seconds_total,
+            "control_processing_seconds_max": self._control_processing_seconds_max,
+            "control_queue_wait_seconds_total": self._control_queue_wait_seconds_total,
+            "control_queue_wait_seconds_max": self._control_queue_wait_seconds_max,
+            "media_decode_seconds_total": self._media_decode_seconds_total,
+            "media_decode_seconds_max": self._media_decode_seconds_max,
+        }
 
     async def _publish_pipeline_chunks(
         self,
@@ -326,7 +462,11 @@ class LiveKitWorker:
             track_publisher_frames = self._publisher_frame_tracking_enabled and chunk.get("type") == "chunk"
             chunk_published_frames = 0
 
+            decode_started = time.perf_counter()
             frames, audio, metadata = split_chunk_media(chunk)
+            decode_seconds = time.perf_counter() - decode_started
+            self._media_decode_seconds_total += decode_seconds
+            self._media_decode_seconds_max = max(self._media_decode_seconds_max, decode_seconds)
             if self._stop_event.is_set():
                 self._abandon_publisher_frames(
                     tracking=track_publisher_frames,
@@ -426,6 +566,7 @@ class LiveKitWorker:
                     "publish_started_at": publish_started_at,
                     "publish_finished_at": time.time(),
                     "publish_seconds": time.monotonic() - publish_started_monotonic,
+                    "decode_seconds": decode_seconds,
                     "frames": len(frames),
                     "pacing": "realtime",
                 }
@@ -444,6 +585,7 @@ class LiveKitWorker:
             session_id=session_id,
             total_chunks=chunk_count,
             published_frames=published_frames,
+            metrics=self._transport_metrics(),
         ).model_dump(mode="json")
         await self.room_client.publish_status(done)
         if wait_for_delivery_ack and published_frames and not self._stop_event.is_set():

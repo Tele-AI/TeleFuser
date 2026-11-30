@@ -42,7 +42,20 @@ KNOWN_CONTROLS = frozenset(
     }
 )
 KNOWN_CONTROL_EVENTS = frozenset({"press", "release", "keyup", "end", "reset", "reset_pose"})
-MEDIA_KEYS = frozenset({"frames", "frames_b64", "audio_b64", "audio_sample_rate", "audio_channels"})
+MEDIA_KEYS = frozenset(
+    {
+        "frames",
+        "frames_b64",
+        "frames_rgb24",
+        "frame_width",
+        "frame_height",
+        "frame_count",
+        "audio_b64",
+        "audio_pcm16",
+        "audio_sample_rate",
+        "audio_channels",
+    }
+)
 
 
 class DataProtocolError(ValueError):

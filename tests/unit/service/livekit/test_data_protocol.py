@@ -79,6 +79,24 @@ def test_strip_media_fields_handles_nested_data() -> None:
     assert metadata == {"type": "chunk", "data": {"stage": "ok"}, "index": 1}
 
 
+def test_strip_media_fields_handles_binary_media_fields() -> None:
+    metadata = strip_media_fields(
+        {
+            "type": "chunk",
+            "frames_rgb24": b"pixels",
+            "frame_width": 2,
+            "frame_height": 1,
+            "frame_count": 1,
+            "audio_pcm16": b"audio",
+            "audio_sample_rate": 16_000,
+            "audio_channels": 1,
+            "index": 1,
+        }
+    )
+
+    assert metadata == {"type": "chunk", "index": 1}
+
+
 def test_strip_media_fields_preserves_numeric_frame_counts() -> None:
     metadata = strip_media_fields(
         {

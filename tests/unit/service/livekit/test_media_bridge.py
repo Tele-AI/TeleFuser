@@ -53,6 +53,26 @@ def test_split_chunk_media_keeps_base64_jpeg_compatibility() -> None:
     assert metadata == {"data": {"fps": 16}, "index": 1}
 
 
+def test_split_chunk_media_accepts_packed_rgb24_frames() -> None:
+    pixels = np.arange(2 * 3 * 3 * 2, dtype=np.uint8).tobytes()
+
+    frames, audio, metadata = split_chunk_media(
+        {
+            "type": "chunk",
+            "frames_rgb24": pixels,
+            "frame_width": 3,
+            "frame_height": 2,
+            "frame_count": 2,
+            "index": 4,
+        }
+    )
+
+    assert audio is None
+    assert [frame.shape for frame in frames] == [(2, 3, 3), (2, 3, 3)]
+    assert frames[0].reshape(-1).tolist() == list(range(18))
+    assert metadata == {"type": "chunk", "index": 4}
+
+
 def test_split_chunk_media_treats_numeric_frames_as_status_metadata() -> None:
     frames, audio, metadata = split_chunk_media(
         {
@@ -90,6 +110,26 @@ def test_split_chunk_media_decodes_pcm16_audio_format() -> None:
     assert audio.pcm == pcm
     assert audio.sample_rate == 48_000
     assert audio.channels == 2
+    assert metadata == {"type": "chunk"}
+
+
+def test_split_chunk_media_accepts_raw_pcm16_audio() -> None:
+    pcm = np.zeros(8, dtype=np.int16).tobytes()
+
+    frames, audio, metadata = split_chunk_media(
+        {
+            "type": "chunk",
+            "audio_pcm16": pcm,
+            "audio_sample_rate": 16_000,
+            "audio_channels": 1,
+        }
+    )
+
+    assert frames == []
+    assert audio is not None
+    assert audio.pcm == pcm
+    assert audio.sample_rate == 16_000
+    assert audio.channels == 1
     assert metadata == {"type": "chunk"}
 
 
