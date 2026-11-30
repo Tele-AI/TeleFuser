@@ -4,7 +4,9 @@ from pathlib import Path
 import pytest
 
 from examples.minimax_h3 import minimax_h3_fl2va_h100 as fl2va_example
+from examples.minimax_h3 import minimax_h3_fl2va_npu as fl2va_npu_example
 from examples.minimax_h3 import minimax_h3_ref2va_h100 as ref2va_example
+from examples.minimax_h3 import minimax_h3_ref2va_npu as ref2va_npu_example
 from examples.minimax_h3 import minimax_h3_turbo_lora_h100 as turbo_example
 from examples.minimax_h3.common import (
     MINIMAX_H3_DEFAULT_FL2VA_IMAGE,
@@ -75,13 +77,13 @@ def test_ref2va_ordered_cli_materials_preserve_mixed_reference_order() -> None:
 
 
 def test_examples_expose_standard_pipeline_service_entrypoints() -> None:
-    for example in (fl2va_example, ref2va_example):
+    for example in (fl2va_example, fl2va_npu_example, ref2va_example, ref2va_npu_example):
         assert example.PPL_CONFIG["model_root"]
         assert callable(example.get_pipeline)
         assert callable(example.run)
         assert callable(example.run_with_file)
 
-    for example in (fl2va_example, ref2va_example):
+    for example in (fl2va_example, fl2va_npu_example, ref2va_example, ref2va_npu_example):
         assert example.PPL_CONFIG["online_adaln_cache"] is True
         assert example.PIPELINE_MANIFEST["entrypoints"] == {
             "get_pipeline": "get_pipeline",
@@ -89,18 +91,32 @@ def test_examples_expose_standard_pipeline_service_entrypoints() -> None:
         }
 
     fl2va_contract = PipelineContract.from_mapping(fl2va_example.PIPELINE_MANIFEST, fallback_name="fl2va")
+    fl2va_npu_contract = PipelineContract.from_mapping(fl2va_npu_example.PIPELINE_MANIFEST, fallback_name="fl2va_npu")
     ref2va_contract = PipelineContract.from_mapping(ref2va_example.PIPELINE_MANIFEST, fallback_name="ref2va")
+    ref2va_npu_contract = PipelineContract.from_mapping(
+        ref2va_npu_example.PIPELINE_MANIFEST, fallback_name="ref2va_npu"
+    )
     assert fl2va_contract.supported_tasks == ("t2v", "i2v", "fl2v")
+    assert fl2va_npu_contract.supported_tasks == ("t2v", "i2v", "fl2v")
     assert ref2va_contract.supported_tasks == ("s2v",)
+    assert ref2va_npu_contract.supported_tasks == ("s2v",)
 
     assert fl2va_example.PIPELINE_MANIFEST["supported_tasks"] == ["t2v", "i2v", "fl2v"]
+    assert fl2va_npu_example.PIPELINE_MANIFEST["supported_tasks"] == ["t2v", "i2v", "fl2v"]
     assert ref2va_example.PIPELINE_MANIFEST["supported_tasks"] == ["s2v"]
-    for example, task in ((fl2va_example, "t2v"), (ref2va_example, "s2v")):
+    assert ref2va_npu_example.PIPELINE_MANIFEST["supported_tasks"] == ["s2v"]
+    for example, task in (
+        (fl2va_example, "t2v"),
+        (fl2va_npu_example, "t2v"),
+        (ref2va_example, "s2v"),
+        (ref2va_npu_example, "s2v"),
+    ):
         aspect_ratio = example.PIPELINE_MANIFEST["task_contracts"][task]["parameters"]["aspect_ratio"]
         assert aspect_ratio["enum"] == list(MINIMAX_H3_FINITE_ASPECT_RATIOS)
-    conditions = ref2va_example.PIPELINE_MANIFEST["task_contracts"]["s2v"]["parameters"]["conditions"]
-    assert conditions["type"] == "array"
-    assert conditions["required"] is True
+    for ref_ex in (ref2va_example, ref2va_npu_example):
+        conditions = ref_ex.PIPELINE_MANIFEST["task_contracts"]["s2v"]["parameters"]["conditions"]
+        assert conditions["type"] == "array"
+        assert conditions["required"] is True
 
 
 def test_standard_get_pipeline_forwards_parallel_runtime_options(monkeypatch: pytest.MonkeyPatch) -> None:

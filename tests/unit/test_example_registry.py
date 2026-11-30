@@ -19,7 +19,9 @@ SERVICE_PARITY_EXAMPLES = {
     "lingbot_video/lingbot_video_dense_1_3b.py",
     "lingbot_video/lingbot_video_moe_30b.py",
     "minimax_h3/minimax_h3_fl2va_h100.py",
+    "minimax_h3/minimax_h3_fl2va_npu.py",
     "minimax_h3/minimax_h3_ref2va_h100.py",
+    "minimax_h3/minimax_h3_ref2va_npu.py",
     "minimax_h3/minimax_h3_turbo_lora_h100.py",
 }
 

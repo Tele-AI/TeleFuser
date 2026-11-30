@@ -28,7 +28,7 @@ done
 
 if [[ -z "$ENTRYPOINT_SCRIPT" ]]; then
   if [[ "$MODEL_KIND" == "minimax_h3" ]]; then
-    ENTRYPOINT_SCRIPT="/opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_h100.py"
+    ENTRYPOINT_SCRIPT="/opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_npu.py"
   else
     ENTRYPOINT_SCRIPT="/opt/telefuser/examples/wan_video/wan22_t2v_5b.py"
   fi
@@ -57,7 +57,7 @@ REPRO_SH="$RUN_DIR/REPRODUCE.sh"
 if [[ "$MODEL_KIND" == "minimax_h3" ]]; then
   MODEL_CLI_BLOCK="    --model-root /models/checkpoint \\
     --mode t2va \\
-    --gpu-num \"\$CARD_COUNT\" \\
+    --npu-num \"\$CARD_COUNT\" \\
     --duration 5 --aspect-ratio 16:9 \\
     --seed 1101 \\
     --prompt 'In a snowy blue-purple forest, Ori carefully walks past a sleeping giant; footsteps crunch in the snow while the creature breathes and softly snorts.' \\

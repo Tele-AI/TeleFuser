@@ -340,7 +340,7 @@ def _run_vllm_omni_wan22(args: argparse.Namespace, out_dir: Path) -> dict[str, A
 
 def _run_telefuser_minimax_h3(args: argparse.Namespace, out_dir: Path) -> dict[str, Any]:
     from examples.minimax_h3.common import save_generation
-    from examples.minimax_h3.minimax_h3_fl2va_h100 import get_pipeline, run
+    from examples.minimax_h3.minimax_h3_fl2va_npu import get_pipeline, run
 
     t_init0 = time.perf_counter()
     pipe = get_pipeline(
@@ -392,8 +392,7 @@ def _run_telefuser_minimax_h3(args: argparse.Namespace, out_dir: Path) -> dict[s
             last_audio = audio_np
             phase = "cold" if run_idx == 0 else f"warm_{run_idx}"
             print(
-                f"[TeleFuser H3] run={phase} total={elapsed:.3f}s denoise={denoise_s:.3f}s "
-                f"rgb_sha256={digest[:16]}",
+                f"[TeleFuser H3] run={phase} total={elapsed:.3f}s denoise={denoise_s:.3f}s rgb_sha256={digest[:16]}",
                 flush=True,
             )
     finally:

@@ -27,7 +27,8 @@ Regenerate-2K services are not implemented or implied.
 ## Requirements
 
 - Linux with ffmpeg and ffprobe.
-- One NVIDIA H100 80GB for sequential stage offload, or two/four H100 80GB GPUs for resident multi-GPU execution.
+- One NVIDIA H100 80GB (`*_h100.py`) or Huawei Ascend 910B2 64GB (`*_npu.py`) for sequential stage offload, or 2/4/8
+  accelerators for resident multi-device execution.
 - Enough host memory for the approximately 63 GB encoder and 62 GB DiT partitions.
 - The repository development environment and the unmodified model directory at
   `${TF_MODEL_ZOO_PATH}/MiniMaxAI_MiniMax-H3`.
@@ -119,6 +120,21 @@ python examples/minimax_h3/minimax_h3_fl2va_h100.py \
 
 For compatibility, omitting `--mode` infers T2VA, first-frame, last-frame, or first-last from `--image` and
 `--last-image`. Explicit modes are preferable in reproducible commands.
+
+#### `minimax_h3_fl2va_npu.py`
+
+On Huawei Ascend 910B2 (64GB), use the dedicated NPU entrypoint. It defaults to `device="npu:0"`, `MINDIE_ATTN`
+(`ascend_laser_attention` with exact power-of-two input pre-scaling), and CPU-staged online AdaLN cache materialization:
+
+```bash
+python examples/minimax_h3/minimax_h3_fl2va_npu.py \
+  --model-root "$TF_MODEL_ZOO_PATH/MiniMaxAI_MiniMax-H3" \
+  --mode t2va \
+  --npu-num 4 \
+  --prompt "A cinematic coastal landscape with synchronized ambient sound." \
+  --duration 5 \
+  --output outputs/minimax_h3_t2va_npu.mp4
+```
 
 ### Turbo LoRA
 
@@ -297,6 +313,20 @@ multiple audio-bearing conditions, duration must be explicit. Published limits a
 at most 9 images, 3 videos, 3 audio-bearing inputs, and 12 files total; each audio/video clip must be 2-15 seconds,
 total video and total audio duration must each be at most 15 seconds, and audio requires an image or video reference.
 
+#### `minimax_h3_ref2va_npu.py`
+
+Use `minimax_h3_ref2va_npu.py` for reference-conditioned audio-video generation on Ascend 910B2 (64GB) across 1, 2, 4,
+or 8 NPUs:
+
+```bash
+python examples/minimax_h3/minimax_h3_ref2va_npu.py \
+  --model-root "$TF_MODEL_ZOO_PATH/MiniMaxAI_MiniMax-H3" \
+  --npu-num 4 \
+  --prompt "Preserve the source identity and motion, and use the reference voice for the dialogue." \
+  --duration 5 \
+  --output outputs/minimax_h3_ref2va_npu.mp4
+```
+
 ## Inference-Only AdaLN Cache
 
 The FL2VA and Ref2VA H100 examples enable online AdaLN caching by default. The first complete request computes AdaLN
@@ -337,10 +367,11 @@ them, so use allocated memory and a steady cached request when validating this a
 
 ## Standard Python And Serve Entrypoints
 
-All three executable modules expose `PPL_CONFIG`, `get_pipeline`, `run`, and `run_with_file`. The two fixed-partition
-generation modules also expose `PIPELINE_MANIFEST` for serving. `get_pipeline(parallelism, model_root)` interprets
-`parallelism` as the total GPU count and selects the corresponding profile below. `run` returns the in-memory
-`MiniMaxH3Generation`; `run_with_file` writes the synchronized MP4 and returns its `output_path`.
+All executable modules (`*_h100.py` and `*_npu.py`) expose `PPL_CONFIG`, `get_pipeline`, `run`, and `run_with_file`.
+The FL2VA and Ref2VA generation modules on both hardware targets also expose `PIPELINE_MANIFEST` for `telefuser serve`.
+`get_pipeline(parallelism, model_root)` interprets `parallelism` as the total accelerator count and selects the
+corresponding profile below. `run` returns the in-memory `MiniMaxH3Generation`; `run_with_file` writes the synchronized
+MP4 and returns its `output_path`.
 
 ```python
 from examples.minimax_h3.minimax_h3_fl2va_h100 import get_pipeline, run_with_file
@@ -395,21 +426,22 @@ The simple CLIs expose `--steps`, `--seed`, `--duration`, `--aspect-ratio`, `--f
 Supported explicit aspect ratios are `21:9`, `16:9`, `4:3`, `1:1`, `3:4`, and `9:16`; `auto` follows the task
 policy or first FL2VA keyframe.
 
-`--gpu-num` selects the total worker count. `--ulysses-degree` remains a compatibility alias for the same CLI option;
-it no longer means that every selected GPU is necessarily an Ulysses rank.
+`--gpu-num` (or `--npu-num` on the `*_npu.py` scripts) selects the total worker count. `--ulysses-degree` remains a
+compatibility alias for the same CLI option; it no longer means that every selected accelerator is necessarily an
+Ulysses rank.
 
-| `--gpu-num` | DiT (CUDA H100) | DiT (Ascend 910B2 64GB, FL2VA) | Text encoder | Video VAE | Residency |
-|---:|---|---|---|---|---|
-| 1 | single GPU | single NPU | single accelerator | single accelerator | sequential model CPU offload |
-| 2 | Ulysses2 | TP2 | TP2 | TP2 tiling | resident DiT + VAE (pinned encoder offload on NPU) |
-| 4 | Ulysses2 x TP2 | Ulysses4 | TP4 | TP4 tiling | resident DiT + VAE (pinned encoder offload on NPU) |
-| 8 | Ulysses4 x TP2 | Ulysses8 | TP8 | TP8 tiling | resident DiT + VAE (pinned encoder offload on NPU) |
+| Worker count | DiT (`*_h100.py`, CUDA H100) | DiT (`minimax_h3_fl2va_npu.py`, Ascend 910B2 64GB) | DiT (`minimax_h3_ref2va_npu.py`, Ascend 910B2 64GB) | Text encoder | Video VAE | Residency |
+|---:|---|---|---|---|---|---|
+| 1 | single GPU | single NPU | single NPU | single accelerator | single accelerator | sequential model CPU offload |
+| 2 | Ulysses2 | TP2 | TP2 | TP2 | TP2 tiling | resident DiT + VAE (pinned encoder offload on NPU) |
+| 4 | Ulysses2 x TP2 | Ulysses4 | Ulysses2 x TP2 | TP4 | TP4 tiling | resident DiT + VAE (pinned encoder offload on NPU) |
+| 8 | N/A (1/2/4 on H100 script) | Ulysses8 | Ulysses4 x TP2 | TP8 | TP8 tiling | resident DiT + VAE (pinned encoder offload on NPU) |
 
 The Ulysses degree must divide 56 attention heads. Scripts must run from their guarded entry points so worker
 processes can spawn safely. H100 examples request packed FlashAttention 4 and fall back to packed PyTorch SDPA when
-FlashAttention 4 is unavailable; Ascend 910B2 runs automatically select `MINDIE_ATTN` (`ascend_laser_attention` with
-exact power-of-two input pre-scaling) and CPU-staged online AdaLN cache materialization (see
-[Ascend NPU Benchmarks](../../docs/en/benchmark_ascend_npu.md)).
+FlashAttention 4 is unavailable; the Ascend NPU examples (`*_npu.py`) default to `MINDIE_ATTN`
+(`ascend_laser_attention` with exact power-of-two input pre-scaling) and CPU-staged online AdaLN cache materialization
+(see [Ascend NPU Benchmarks](../../docs/en/benchmark_ascend_npu.md)).
 
 The H100 examples also enable the lossless MiniMax-H3 Ulysses optimizations with
 `--attention-chunks 2 --ulysses-sequence-mode valid_only`. Two balanced head chunks overlap Ulysses communication
