@@ -457,7 +457,10 @@ class DiTBlock(nn.Module):
         else:
             attn_output = self.self_attn(input_x, freqs_cos, freqs_sin, device_mesh=device_mesh)
         x = self.gate(x, gate_msa, attn_output)
-        x = x + self.cross_attn(self.norm3(x), context, kv_cache=kv_cache)
+        if kv_cache is not None:
+            x = x + self.cross_attn(self.norm3(x), context, kv_cache=kv_cache)
+        else:
+            x = x + self.cross_attn(self.norm3(x), context)
         if x.device.type == "npu" and not torch.compiler.is_compiling():
             input_x = torch.addcmul(shift_mlp, self.norm2(x), 1.0 + scale_mlp)
         else:
@@ -565,18 +568,26 @@ class WanModel(BaseModel):
 
     def enable_step_context_cache(self) -> None:
         """Enable step-scoped caching of static text embeddings and cross-attention K/V projections."""
-        self._text_emb_cache.clear()
-        self._cross_kv_cache.clear()
+        if not hasattr(self, "_text_emb_cache"):
+            self._text_emb_cache = {}
+        else:
+            self._text_emb_cache.clear()
+        if not hasattr(self, "_cross_kv_cache"):
+            self._cross_kv_cache = {}
+        else:
+            self._cross_kv_cache.clear()
         self._context_cache_enabled = True
 
     def clear_step_context_cache(self) -> None:
         """Disable and release step-scoped text embedding and cross-attention K/V caches."""
         self._context_cache_enabled = False
-        self._text_emb_cache.clear()
-        self._cross_kv_cache.clear()
+        if hasattr(self, "_text_emb_cache"):
+            self._text_emb_cache.clear()
+        if hasattr(self, "_cross_kv_cache"):
+            self._cross_kv_cache.clear()
 
     def _encode_text_context(self, context: torch.Tensor) -> torch.Tensor:
-        if self._context_cache_enabled and not self.training and not torch.compiler.is_compiling():
+        if getattr(self, "_context_cache_enabled", False) and not self.training and not torch.compiler.is_compiling():
             key = (context.data_ptr(), _step_cache_version(context))
             cached = self._text_emb_cache.get(key)
             if cached is None:
@@ -763,20 +774,33 @@ class WanModel(BaseModel):
         if x.device.type == "npu" and freqs_cos.ndim == 3 and freqs_cos.shape[-1] == self.head_dim:
             freqs_cos = freqs_cos.unsqueeze(0)
             freqs_sin = freqs_sin.unsqueeze(0)
-        kv_cache = self._cross_kv_cache if (self._context_cache_enabled and not self.training) else None
+        kv_cache = (
+            self._cross_kv_cache if (getattr(self, "_context_cache_enabled", False) and not self.training) else None
+        )
         for block_id, block in enumerate(self.blocks):
             if sparse_state is not None:
                 sparse_state.update(layer_idx=block_id)
-            x = block(
-                x,
-                context,
-                t_mod,
-                freqs_cos,
-                freqs_sin,
-                sparse_state=sparse_state,
-                device_mesh=self.device_mesh,
-                kv_cache=kv_cache,
-            )
+            if kv_cache is not None:
+                x = block(
+                    x,
+                    context,
+                    t_mod,
+                    freqs_cos,
+                    freqs_sin,
+                    sparse_state=sparse_state,
+                    device_mesh=self.device_mesh,
+                    kv_cache=kv_cache,
+                )
+            else:
+                x = block(
+                    x,
+                    context,
+                    t_mod,
+                    freqs_cos,
+                    freqs_sin,
+                    sparse_state=sparse_state,
+                    device_mesh=self.device_mesh,
+                )
         return self._restore_sol_token_order(x, sparse_state, enabled=not sol_tokens_preordered)
 
     def forward_blocks_pp(
@@ -803,20 +827,33 @@ class WanModel(BaseModel):
         if x.device.type == "npu" and freqs_cos.ndim == 3 and freqs_cos.shape[-1] == self.head_dim:
             freqs_cos = freqs_cos.unsqueeze(0)
             freqs_sin = freqs_sin.unsqueeze(0)
-        kv_cache = self._cross_kv_cache if (self._context_cache_enabled and not self.training) else None
+        kv_cache = (
+            self._cross_kv_cache if (getattr(self, "_context_cache_enabled", False) and not self.training) else None
+        )
         for block_id, block in enumerate(self.blocks[self.pp_start_idx : self.pp_end_idx]):
             if sparse_state is not None:
                 sparse_state.update(layer_idx=self.pp_start_idx + block_id)
-            x = block(
-                x,
-                context,
-                t_mod,
-                freqs_cos,
-                freqs_sin,
-                sparse_state=sparse_state,
-                device_mesh=self.device_mesh,
-                kv_cache=kv_cache,
-            )
+            if kv_cache is not None:
+                x = block(
+                    x,
+                    context,
+                    t_mod,
+                    freqs_cos,
+                    freqs_sin,
+                    sparse_state=sparse_state,
+                    device_mesh=self.device_mesh,
+                    kv_cache=kv_cache,
+                )
+            else:
+                x = block(
+                    x,
+                    context,
+                    t_mod,
+                    freqs_cos,
+                    freqs_sin,
+                    sparse_state=sparse_state,
+                    device_mesh=self.device_mesh,
+                )
         return self._restore_sol_token_order(x, sparse_state, enabled=self.pp_end_idx == len(self.blocks))
 
     def _apply_sol_token_order(
