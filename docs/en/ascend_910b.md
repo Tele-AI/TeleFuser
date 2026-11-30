@@ -224,7 +224,8 @@ implicit receive buffers, and host-staged NPU tensor channel sharding and reasse
 The same `telefuser:ascend910b` image also bundles the Ascend NPU `MiniMax-H3` joint video-and-audio examples
 (`minimax_h3_fl2va_npu.py` for `T2VA` / `FL2VA`, and `minimax_h3_ref2va_npu.py` for `Ref2VA`) across `1`, `2`, `4`, or `8`
 Ascend 910B2 64 GB cards (`--shm-size=128g` recommended for multi-card runs). Mount the `MiniMax-H3` root directory
-containing `FL2VA/` and `Ref2VA/` at `/models/MiniMax-H3`:
+containing `FL2VA/` and `Ref2VA/` at `/models/MiniMaxAI_MiniMax-H3` with `TF_MODEL_ZOO_PATH=/models` so both CLI and
+`telefuser serve` resolve the checkpoint automatically:
 
 ```bash
 docker run --rm --shm-size=128g \
@@ -235,14 +236,19 @@ docker run --rm --shm-size=128g \
   --mount type=bind,src=/usr/local/Ascend/driver/lib64,dst=/usr/local/Ascend/driver/lib64,readonly \
   --mount type=bind,src=/usr/local/Ascend/driver/version.info,dst=/usr/local/Ascend/driver/version.info,readonly \
   --mount type=bind,src=/etc/ascend_install.info,dst=/etc/ascend_install.info,readonly \
-  --mount "type=bind,src=$H3_MODEL_DIR,dst=/models/MiniMax-H3,readonly" \
+  --mount "type=bind,src=$H3_MODEL_DIR,dst=/models/MiniMaxAI_MiniMax-H3,readonly" \
   --mount "type=bind,src=$TF_OUTPUT_DIR,dst=/out" \
-  -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e PYTORCH_NPU_ALLOC_CONF=expandable_segments:True \
+  -e TF_MODEL_ZOO_PATH=/models -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+  -e PYTORCH_NPU_ALLOC_CONF=expandable_segments:True \
   "$TF_IMAGE" python /opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_npu.py \
-  --model-root /models/MiniMax-H3 --mode t2va --npu-num 4 --duration 5 --aspect-ratio 16:9 \
+  --mode t2va --npu-num 4 --duration 5 --aspect-ratio 16:9 \
   --prompt 'In a snowy blue-purple forest, Ori carefully walks past a sleeping giant; footsteps crunch in the snow while the creature breathes and softly snorts.' \
   --output-path /out/minimax_h3_t2va.mp4
 ```
+
+To expose the HTTP server (`t2v`, `i2v`, `fl2v`) with `telefuser serve`, replace the `python ...` command above with
+`telefuser serve /opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_npu.py --task t2v --gpu-num 4 --host 0.0.0.0 --port 8000`
+(or `minimax_h3_ref2va_npu.py --task s2v` for `Ref2VA`) and publish `-p 8000:8000`.
 
 Verify both the 24 FPS H.264 video stream (`1344x768`, `124` frames) and the synchronized `32000 Hz` stereo AAC audio
 stream with `ffprobe`. For head-to-head latency and multi-card scaling comparisons against `vLLM-Omni`, see

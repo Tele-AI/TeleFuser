@@ -552,3 +552,30 @@ def test_minimax_h3_video_vae_decode_moves_frames_to_cpu_and_clears_cache_on_npu
     assert out.dtype == torch.float32
     assert video_vae.prepared_dtype == torch.float16
     assert empty_calls == 1
+
+
+def test_minimax_h3_npu_examples_pass_strict_serve_container_startup(monkeypatch, tmp_path) -> None:
+    from fastapi.testclient import TestClient
+
+    from telefuser.service.core.config import ServerConfig
+    from telefuser.service.core.container import ServiceContainer
+    from telefuser.service_types import TaskType
+
+    class _DummyPipe:
+        def stop(self) -> None:
+            pass
+
+    monkeypatch.setattr("examples.minimax_h3.common.load_minimax_h3_pipeline", lambda *_a, **_kw: _DummyPipe())
+
+    for script, task, expected_tasks in (
+        ("examples/minimax_h3/minimax_h3_fl2va_npu.py", TaskType.I2V, ["t2v", "i2v", "fl2v"]),
+        ("examples/minimax_h3/minimax_h3_ref2va_npu.py", TaskType.S2V, ["s2v"]),
+    ):
+        cfg = ServerConfig(enable_rate_limit=False)
+        cache_dir = tmp_path / task.value
+        container = ServiceContainer.create(config=cfg, cache_dir=cache_dir)
+        assert container.initialize_all(pipe_path=script, parallelism=4, task=task, cache_dir=cache_dir) is True
+        with TestClient(container.get_api_app(enable_rate_limit=False)) as client:
+            resp = client.get("/v1/service/metadata")
+            assert resp.status_code == 200
+            assert resp.json()["supported_tasks"] == expected_tasks
