@@ -579,3 +579,39 @@ def test_minimax_h3_npu_examples_pass_strict_serve_container_startup(monkeypatch
             resp = client.get("/v1/service/metadata")
             assert resp.status_code == 200
             assert resp.json()["supported_tasks"] == expected_tasks
+
+
+def test_minimax_h3_online_adaln_cache_supports_t2va_then_fl2va_condition_timesteps() -> None:
+    from telefuser.models.minimax_h3_dit import MiniMaxH3DiT, MiniMaxH3DiTConfig
+    from telefuser.pipelines.minimax_h3.denoising import (
+        MINIMAX_H3_AUDIO_REF_COND_TIMESTEP,
+        MINIMAX_H3_IMGVID_COND_TIMESTEP,
+    )
+
+    cfg = MiniMaxH3DiTConfig(
+        hidden_size=32,
+        num_layers=1,
+        token_refiner_num_layers=1,
+        num_attention_heads=4,
+        attention_head_dim=8,
+        ffn_hidden_size=64,
+        latents_dim=2,
+        audio_latents_dim=2,
+        patch_size=(1, 2, 2),
+        text_dim=16,
+        timestep_input_dim=8,
+        time_embed_hidden_size=32,
+        time_embed_dim=16,
+        rope_inv_freq_len=1,
+    )
+    model = MiniMaxH3DiT(cfg).eval()
+    model.enable_online_adaln_cache(partition="FL2VA")
+    t2va_plus_cond = torch.tensor(
+        [0.0, 0.5, MINIMAX_H3_IMGVID_COND_TIMESTEP, MINIMAX_H3_AUDIO_REF_COND_TIMESTEP],
+        dtype=torch.float32,
+    )
+    assert model.materialize_online_adaln_cache_for_timesteps(t2va_plus_cond, device=torch.device("cpu")) is True
+    idx = model._adaln_cache._cpu_indices_for(  # type: ignore[union-attr]
+        torch.tensor([0.5, MINIMAX_H3_IMGVID_COND_TIMESTEP, MINIMAX_H3_AUDIO_REF_COND_TIMESTEP], dtype=torch.float32)
+    )
+    assert idx.tolist() == [1, 2, 3]
