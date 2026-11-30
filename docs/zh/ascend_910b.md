@@ -215,7 +215,7 @@ generate_wan 4 && inspect_video 4
 
 ## 运行 MiniMax-H3 音视频联合生成
 
-同一 `telefuser:ascend910b` 镜像内置了 `MiniMax-H3` 音视频联合生成示例（`T2VA`、`FL2VA`、`Ref2VA`），支持 `1`、`2`、`4` 或 `8` 张 Ascend 910B2 64 GB 运行（多卡建议 `--shm-size=128g`）。将包含 `FL2VA/` 与 `Ref2VA/` 子目录的权重根目录挂载至 `/models/MiniMax-H3`：
+同一 `telefuser:ascend910b` 镜像内置了昇腾 NPU 专用的 `MiniMax-H3` 音视频联合生成示例（`minimax_h3_fl2va_npu.py` 负责 `T2VA` / `FL2VA`，`minimax_h3_ref2va_npu.py` 负责 `Ref2VA`），支持 `1`、`2`、`4` 或 `8` 张 Ascend 910B2 64 GB 运行（多卡建议 `--shm-size=128g`）。将包含 `FL2VA/` 与 `Ref2VA/` 子目录的权重根目录挂载至 `/models/MiniMax-H3`：
 
 ```bash
 docker run --rm --shm-size=128g \
@@ -229,8 +229,8 @@ docker run --rm --shm-size=128g \
   --mount "type=bind,src=$H3_MODEL_DIR,dst=/models/MiniMax-H3,readonly" \
   --mount "type=bind,src=$TF_OUTPUT_DIR,dst=/out" \
   -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e PYTORCH_NPU_ALLOC_CONF=expandable_segments:True \
-  "$TF_IMAGE" python /opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_h100.py \
-  --model-root /models/MiniMax-H3 --mode t2va --gpu-num 4 --duration 5 --aspect-ratio 16:9 \
+  "$TF_IMAGE" python /opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_npu.py \
+  --model-root /models/MiniMax-H3 --mode t2va --npu-num 4 --duration 5 --aspect-ratio 16:9 \
   --prompt 'In a snowy blue-purple forest, Ori carefully walks past a sleeping giant; footsteps crunch in the snow while the creature breathes and softly snorts.' \
   --output-path /out/minimax_h3_t2va.mp4
 ```

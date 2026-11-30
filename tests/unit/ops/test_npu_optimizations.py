@@ -370,30 +370,62 @@ def test_minimax_h3_cpu_staged_online_adaln_materialization_matches_live() -> No
 
 
 def test_minimax_h3_npu_parallel_topologies_fit_1_to_8_cards(monkeypatch) -> None:
-    from examples.minimax_h3 import minimax_h3_fl2va_h100 as fl2va_example
+    from examples.minimax_h3 import minimax_h3_fl2va_npu as fl2va_npu_example
+    from examples.minimax_h3 import minimax_h3_ref2va_npu as ref2va_npu_example
 
-    recorded: list[tuple[int, int, int, int]] = []
+    assert fl2va_npu_example.PPL_CONFIG["device"] == "npu:0"
+    assert fl2va_npu_example.PPL_CONFIG["attn_impl"] == fl2va_npu_example.AttnImplType.MINDIE_ATTN
+    assert ref2va_npu_example.PPL_CONFIG["device"] == "npu:0"
+    assert ref2va_npu_example.PPL_CONFIG["attn_impl"] == ref2va_npu_example.AttnImplType.MINDIE_ATTN
 
-    def fake_loader(_root: str, **kwargs):
-        recorded.append(
+    fl2va_recorded: list[tuple[str, int, int, int, int]] = []
+
+    def fake_fl2va_loader(_root: str, **kwargs):
+        fl2va_recorded.append(
             (
+                str(kwargs["device"]),
                 int(kwargs["ulysses_degree"]),
                 int(kwargs["tp_degree"]),
                 int(kwargs["text_encoder_tp_degree"]),
-                1 if kwargs["attn_impl"] == fl2va_example.AttnImplType.MINDIE_ATTN else 0,
+                1 if kwargs["attn_impl"] == fl2va_npu_example.AttnImplType.MINDIE_ATTN else 0,
             )
         )
         return "ok"
 
-    monkeypatch.setattr(fl2va_example, "load_minimax_h3_pipeline", fake_loader)
+    monkeypatch.setattr(fl2va_npu_example, "load_minimax_h3_pipeline", fake_fl2va_loader)
     for cards in (1, 2, 4, 8):
-        fl2va_example.get_pipeline(cards, "/models/h3", device="npu:0")
+        fl2va_npu_example.get_pipeline(cards, "/models/h3")
 
-    assert recorded == [
-        (1, 1, 1, 1),
-        (1, 2, 2, 1),
-        (4, 1, 4, 1),
-        (8, 1, 8, 1),
+    assert fl2va_recorded == [
+        ("npu:0", 1, 1, 1, 1),
+        ("npu:0", 1, 2, 2, 1),
+        ("npu:0", 4, 1, 4, 1),
+        ("npu:0", 8, 1, 8, 1),
+    ]
+
+    ref2va_recorded: list[tuple[str, int, int, int, int]] = []
+
+    def fake_ref2va_loader(_root: str, **kwargs):
+        ref2va_recorded.append(
+            (
+                str(kwargs["device"]),
+                int(kwargs["ulysses_degree"]),
+                int(kwargs["tp_degree"]),
+                int(kwargs["text_encoder_tp_degree"]),
+                1 if kwargs["attn_impl"] == ref2va_npu_example.AttnImplType.MINDIE_ATTN else 0,
+            )
+        )
+        return "ok"
+
+    monkeypatch.setattr(ref2va_npu_example, "load_minimax_h3_pipeline", fake_ref2va_loader)
+    for cards in (1, 2, 4, 8):
+        ref2va_npu_example.get_pipeline(cards, "/models/h3")
+
+    assert ref2va_recorded == [
+        ("npu:0", 1, 1, 1, 1),
+        ("npu:0", 1, 2, 2, 1),
+        ("npu:0", 2, 2, 4, 1),
+        ("npu:0", 4, 2, 8, 1),
     ]
 
 
