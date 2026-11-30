@@ -248,7 +248,7 @@ docker run --rm --shm-size=128g \
 
 To expose the HTTP server (`t2v`, `i2v`, `fl2v`) with `telefuser serve`, replace the `python ...` command above with
 `telefuser serve /opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_npu.py --task t2v --gpu-num 4 --host 0.0.0.0 --port 8000`
-(or `minimax_h3_ref2va_npu.py --task s2v` for `Ref2VA`) and publish `-p 8000:8000`.
+(or `minimax_h3_ref2va_npu.py --task s2v` for `Ref2VA`; add `-e TELEFUSER_TASK_TIMEOUT=3600` for single-card or long-reference requests) and publish `-p 8000:8000`.
 
 Verify both the 24 FPS H.264 video stream (`1344x768`, `124` frames) and the synchronized `32000 Hz` stereo AAC audio
 stream with `ffprobe`. For head-to-head latency and multi-card scaling comparisons against `vLLM-Omni`, see

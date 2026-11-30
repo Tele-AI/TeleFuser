@@ -236,6 +236,6 @@ docker run --rm --shm-size=128g \
   --output-path /out/minimax_h3_t2va.mp4
 ```
 
-如需以 HTTP 服务（`t2v` / `i2v` / `fl2v`）方式启动，可将上述 `python ...` 命令替换为 `telefuser serve /opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_npu.py --task t2v --gpu-num 4 --host 0.0.0.0 --port 8000`（`Ref2VA` 使用 `minimax_h3_ref2va_npu.py --task s2v`）并映射 `-p 8000:8000`。
+如需以 HTTP 服务（`t2v` / `i2v` / `fl2v`）方式启动，可将上述 `python ...` 命令替换为 `telefuser serve /opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_npu.py --task t2v --gpu-num 4 --host 0.0.0.0 --port 8000`（`Ref2VA` 使用 `minimax_h3_ref2va_npu.py --task s2v`；单卡或长参考视频请求建议附加 `-e TELEFUSER_TASK_TIMEOUT=3600`）并映射 `-p 8000:8000`。
 
 输出文件同时包含 24 FPS H.264 视频流（`1344×768`，`124` 帧）与 `32000 Hz` 双声道立体声 AAC 音轨，可通过 `ffprobe` 分别核验 `v:0` 与 `a:0`。与 `vLLM-Omni` 的同底座延迟对标及多卡扩展结果见[《昇腾 NPU 性能基准》](benchmark_ascend_npu.md)。
