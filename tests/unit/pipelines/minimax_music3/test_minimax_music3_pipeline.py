@@ -45,14 +45,14 @@ def test_stage_failure_is_propagated_without_decoding(monkeypatch):
 
 @pytest.mark.parametrize("feature", ["parallel", "quantization", "attention"])
 def test_unsupported_acceleration_is_rejected_explicitly(feature):
-    from telefuser.core.config import AttentionConfig, ModelRuntimeConfig, ParallelConfig, QuantConfig
+    from telefuser.core.config import AttentionConfig, ModelRuntimeConfig, ParallelConfig, QuantConfig, QuantType
     from telefuser.pipelines.minimax_music3 import MiniMaxMusic3PipelineConfig
 
     runtime = ModelRuntimeConfig()
     if feature == "parallel":
-        runtime.parallel_config = ParallelConfig(tp_degree=2)
+        runtime.parallel_config = ParallelConfig(device_ids=[0, 1], sp_ring_degree=2)
     elif feature == "quantization":
-        runtime.quant_config = QuantConfig(enabled=True)
+        runtime.quant_config = QuantConfig(enabled=True, quant_type=QuantType.INT8)
     else:
         runtime.attention_config = AttentionConfig.sol_attention()
     pipe = MiniMaxMusic3Pipeline(device="cpu", torch_dtype=torch.float32)

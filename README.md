@@ -298,7 +298,7 @@ telefuser/
 
 | Pipeline | Task | Notes |
 |----------|------|-------|
-| `MiniMax Music3` | Lyrics + description to stereo music | ModuleManager-backed AR, Flow Matching and vocoder stages; see [examples/minimax_music3/README.md](examples/minimax_music3/README.md) |
+| `MiniMax Music3` | Lyrics + description to stereo music | AR/FM/vocoder stages, native FP8, RVQ CUDA Graph, FM Sol and SP/TP; see [examples/minimax_music3/README.md](examples/minimax_music3/README.md) |
 
 See [examples/README.md](examples/README.md) for the example runner and baseline comparison workflow.
 
