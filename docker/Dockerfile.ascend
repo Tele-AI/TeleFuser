@@ -8,7 +8,8 @@ RUN command -v ffprobe > /dev/null || (apt-get update \
     && rm -rf /var/lib/apt/lists/*)
 
 RUN python3 -m venv --system-site-packages /opt/telefuser/venv
-ENV PATH="/opt/telefuser/venv/bin:${PATH}"
+ENV PATH="/opt/telefuser/venv/bin:${PATH}" \
+    PYTHONPATH="/opt/telefuser"
 
 ARG TELEFUSER_VERSION=0.0.0+local
 ARG SOURCE_REVISION=local
@@ -32,6 +33,10 @@ RUN SETUPTOOLS_SCM_PRETEND_VERSION_FOR_TELEFUSER="${TELEFUSER_VERSION}" \
 COPY examples/wan_video/wan22_t2v_5b.py ./examples/wan_video/wan22_t2v_5b.py
 COPY examples/minimax_h3 ./examples/minimax_h3
 COPY examples/data/minimax-h3 ./examples/data/minimax-h3
+RUN LD_LIBRARY_PATH="/usr/local/Ascend/ascend-toolkit/latest/$(uname -m)-linux/devlib:${LD_LIBRARY_PATH}" \
+        TORCH_DEVICE_BACKEND_AUTOLOAD=0 telefuser serve /opt/telefuser/examples/minimax_h3/minimax_h3_fl2va_npu.py --validate-only > /dev/null \
+    && LD_LIBRARY_PATH="/usr/local/Ascend/ascend-toolkit/latest/$(uname -m)-linux/devlib:${LD_LIBRARY_PATH}" \
+        TORCH_DEVICE_BACKEND_AUTOLOAD=0 telefuser serve /opt/telefuser/examples/minimax_h3/minimax_h3_ref2va_npu.py --validate-only > /dev/null
 
 # Initialize the CANN toolkit, AscendNPU IR and ATB in non-interactive runs while keeping the app venv first on PATH.
 ENTRYPOINT ["/bin/bash", "-c", "\
@@ -45,5 +50,6 @@ ENTRYPOINT ["/bin/bash", "-c", "\
         source /usr/local/Ascend/nnal/atb/set_env.sh --cxx_abi=${ATB_CXX_ABI:-1}; \
     fi && \
     export PATH=\"/opt/telefuser/venv/bin:${PATH}\" && \
+    export PYTHONPATH=\"/opt/telefuser${PYTHONPATH:+:${PYTHONPATH}}\" && \
     exec \"$@\"", "--"]
 CMD ["telefuser", "--help"]
