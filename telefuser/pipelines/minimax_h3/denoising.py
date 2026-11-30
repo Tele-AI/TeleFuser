@@ -447,7 +447,13 @@ class MiniMaxH3DenoisingStage(BaseStage):
             and bool(getattr(self.transformer, "_online_adaln_cache_enabled", False))
             and getattr(self.transformer, "_adaln_cache", None) is None
         ):
-            all_schedule_timesteps = torch.cat([step_items[0].detach().cpu() for step_items in timestep_plan])
+            cond_timesteps = torch.tensor(
+                [MINIMAX_H3_IMGVID_COND_TIMESTEP, MINIMAX_H3_AUDIO_REF_COND_TIMESTEP],
+                dtype=torch.float32,
+            )
+            all_schedule_timesteps = torch.cat(
+                [*(step_items[0].detach().cpu() for step_items in timestep_plan), cond_timesteps]
+            )
             materialize_online_adaln(all_schedule_timesteps, device=device)
             current_platform.empty_cache()
         elif device.type == "npu" and getattr(self.transformer, "_adaln_cache", None) is not None:
