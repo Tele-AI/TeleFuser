@@ -46,9 +46,34 @@ def _require_tf_kernel():
 
 
 def _global_scale(x: torch.Tensor) -> torch.Tensor:
-    maximum = torch.amax(torch.abs(x.float()))
+    # Keep the reduction in the source activation dtype. Converting the full
+    # activation matrix to FP32 here would allocate and scan another tensor on
+    # every denoising projection, masking the FP4 GEMM speedup. Only the scalar
+    # scale needs FP32 precision for the kernel ABI.
+    maximum = torch.amax(torch.abs(x))
     # E4M3 has a finite range; zero tensors need a finite non-zero scale too.
     return ((FLOAT8_E4M3_MAX * FLOAT4_E2M1_MAX) / maximum.clamp_min(1e-12)).to(torch.float32)
+
+
+def _quantize_activation(x: torch.Tensor, in_features: int, kernel):
+    """Quantize one activation tensor once for projections sharing its input.
+
+    Feed-forward blocks commonly send the same normalized hidden state to two
+    projections. Keeping the packed activation on that tensor avoids repeating
+    the global-absmax reduction and FP4 packing for every projection.
+    """
+    cache = getattr(x, "_tf_kernel_fp4_cache", None)
+    if cache is None:
+        cache = {}
+        x._tf_kernel_fp4_cache = cache
+    key = (in_features, x.device)
+    cached = cache.get(key)
+    if cached is None:
+        global_scale = _global_scale(x)
+        input_fp4, input_scale = kernel.scaled_fp4_quant(x, global_scale)
+        cached = (input_fp4, input_scale, global_scale)
+        cache[key] = cached
+    return cached
 
 
 class NVFP4Linear(nn.Module):
@@ -137,8 +162,9 @@ class NVFP4Linear(nn.Module):
         shape = x_fp.shape
         x_2d = x_fp.reshape(-1, self.in_features).contiguous()
         self._weight_ready(x_2d.device)
-        input_global_scale = _global_scale(x_2d)
-        input_fp4, input_scale = self._tf_kernel.scaled_fp4_quant(x_2d, input_global_scale)
+        input_fp4, input_scale, input_global_scale = _quantize_activation(
+            x_2d, self.in_features, self._tf_kernel
+        )
         alpha = 1.0 / (input_global_scale * self.weight_global_scale)
         output_dtype = x_fp.dtype
         output = self._tf_kernel.cutlass_scaled_fp4_mm(
