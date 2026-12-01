@@ -37,12 +37,16 @@ def tf_kernel_nvfp4_attention(
         raise ValueError("SageAttention3 FP4 requires head_dim < 256")
     # tf-kernel's SageAttention3 adapter owns the quantization and packed
     # scale layout; no TorchAO or PyTorch FP4 emulation is involved.
-    return tf_kernel.sageattn3_blackwell(
-        query.transpose(1, 2).contiguous(),
-        key.transpose(1, 2).contiguous(),
-        value.transpose(1, 2).contiguous(),
-        is_causal=is_causal,
-    ).transpose(1, 2).contiguous()
+    return (
+        tf_kernel.sageattn3_blackwell(
+            query.transpose(1, 2).contiguous(),
+            key.transpose(1, 2).contiguous(),
+            value.transpose(1, 2).contiguous(),
+            is_causal=is_causal,
+        )
+        .transpose(1, 2)
+        .contiguous()
+    )
 
 
 def enable_ltx_tf_kernel_nvfp4_attention(transformer: torch.nn.Module) -> int:
