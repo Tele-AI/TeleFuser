@@ -65,9 +65,7 @@ class NVFP4Linear(nn.Module):
         if not isinstance(linear, nn.Linear):
             raise TypeError(f"expected nn.Linear, got {type(linear)}")
         if linear.in_features % 16:
-            raise ValueError(
-                f"tf-kernel NVFP4 requires in_features divisible by 16, got {linear.in_features}"
-            )
+            raise ValueError(f"tf-kernel NVFP4 requires in_features divisible by 16, got {linear.in_features}")
         if options.fp16_weight_storage not in {"keep", "cpu_offload", "discard"}:
             raise ValueError("fp16_weight_storage must be keep, cpu_offload, or discard")
         _require_tf_kernel()
