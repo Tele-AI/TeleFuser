@@ -24,7 +24,7 @@ def _nvfp4_runtime(profile: str) -> ModelRuntimeConfig:
         quant_config=QuantConfig(
             enabled=True,
             quant_type=QuantType.NVFP4,
-            kernel_backend=QuantKernelBackend.TORCHAO,
+            kernel_backend=QuantKernelBackend.TF_KERNEL,
             quantize_modules=(".ff.",) if profile == "quality" else None,
             skip_modules=(),
         ),

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import torch
 
-from telefuser.core.config import QuantType
+from telefuser.core.config import QuantKernelBackend, QuantType
 from telefuser.pipelines.ltx_video_2b.pipeline import LTXVideo2BPipeline, _nvfp4_runtime
 
 
@@ -16,6 +16,7 @@ def test_nvfp4_profiles() -> None:
     quality = _nvfp4_runtime("quality").quant_config
     full = _nvfp4_runtime("full").quant_config
     assert quality.enabled and quality.quant_type == QuantType.NVFP4
+    assert quality.kernel_backend == QuantKernelBackend.TF_KERNEL
     assert quality.quantize_modules == (".ff.",)
     assert full.quantize_modules is None
     with pytest.raises(ValueError, match="nvfp4_profile"):

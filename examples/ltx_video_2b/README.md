@@ -1,6 +1,6 @@
 # LTX-Video 2B Examples
 
-Generate text-to-video with the Diffusers-format LTX-Video 2B checkpoint through a TeleFuser pipeline. The RTX 5090 path uses native dynamic-activation W4A4 NVFP4 for the transformer FFN GEMMs.
+Generate text-to-video with the Diffusers-format LTX-Video 2B checkpoint through a TeleFuser pipeline. The RTX 5090 path uses TeleFuser's own dynamic-activation W4A4 NVFP4 implementation backed by the `tf-kernel` Blackwell CUTLASS GEMM.
 
 ## Model Source
 
@@ -20,10 +20,21 @@ Generate text-to-video with the Diffusers-format LTX-Video 2B checkpoint through
 ## Requirements
 
 - GPU: NVIDIA Blackwell with NVFP4 support; tested on one 24 GiB RTX 5090.
-- Software: TeleFuser CUDA extra, including `torchao==0.17.0`.
+- Software: TeleFuser plus a `tf-kernel` SM100 wheel built with NVFP4 enabled. TorchAO is not used by this pipeline.
 - Input assets: none.
 
 Install TeleFuser by following the [development setup](../../CONTRIBUTING.md#development-setup), including the CUDA extra.
+
+Build and install the native kernel from `tf-kernel` with a supported PyTorch/CUDA
+combination:
+
+```bash
+cd tf-kernel
+make build-sm100 PYTHON=/path/to/python
+```
+
+The build must report `ENABLE FP4 OPERATORS`; the runtime checks
+`tf_kernel.FP4_AVAILABLE` and fails clearly if the wheel contains only FP8 operators.
 
 ## Model Directory
 
@@ -71,14 +82,14 @@ The quality profile keeps T5 in BF16, encodes the prompts once, then releases T5
 
 ## Performance
 
-Measured on one NVIDIA GeForce RTX 5090 Laptop GPU (24 GiB), PyTorch 2.14.0+cu132, CUDA 13.2 and TorchAO 0.17.0. Both rows use the official prompt, seed 123, 512x768, 161 frames, 50 steps, CFG 3.0 and the same VAE decode settings. Time includes prompt encoding, denoising and VAE decode; it excludes model loading and MP4 encoding.
+Measured with the official prompt, seed 123, 512x768, 161 frames, 50 steps, CFG 3.0 and the same VAE decode settings on one NVIDIA GeForce RTX 5090 Laptop GPU (24 GiB). Time includes prompt encoding, denoising and VAE decode; it excludes model loading and MP4 encoding.
 
-| Configuration                             | GPUs | Resolution | Frames | Steps | Time (s) | Generated FPS | Peak VRAM (GiB) |
-| ----------------------------------------- | ---: | ---------: | -----: | ----: | -------: | ------------: | --------------: |
-| BF16 official model CPU offload           |    1 |    768x512 |    161 |    50 |    80.88 |          1.99 |            8.92 |
-| TeleFuser NVFP4 quality, resident DiT+VAE |    1 |    768x512 |    161 |    50 |    65.63 |          2.45 |           12.06 |
+| Configuration                                       | GPUs | Resolution | Frames | Steps | Time (s) | Generated FPS | Peak VRAM (GiB) |
+| --------------------------------------------------- | ---: | ---------: | -----: | ----: | -------: | ------------: | --------------: |
+| BF16 official model CPU offload                     |    1 |    768x512 |    161 |    50 |    80.88 |          1.99 |            8.92 |
+| TeleFuser tf-kernel NVFP4 quality, resident DiT+VAE |    1 |    768x512 |    161 |    50 |    79.81 |          2.02 |           12.04 |
 
-NVFP4 is 1.23x faster for this end-to-end workload. Neither result is real-time at 24 fps. BF16 reports lower peak allocated VRAM because the official baseline moves complete model stages between CPU and GPU; NVFP4 intentionally keeps the quantized transformer and VAE resident to avoid denoising-step PCIe transfers.
+The native tf-kernel path is 2.02 generated FPS and is not real-time at 24 fps. Its measured latency is close to the BF16 offload baseline for this workload because dynamic activation quantization is included in each GEMM; the value of this path is native W4A4 compute and resident packed weights, not a fabricated speedup. BF16 reports lower peak allocated VRAM because the official baseline moves complete model stages between CPU and GPU; NVFP4 intentionally keeps the quantized transformer and VAE resident to avoid denoising-step PCIe transfers.
 
 Reproduce the NVFP4 row:
 
@@ -111,7 +122,11 @@ python tools/validation/compare_ltx_video_quality.py \
 
 The report contains normalized RMSE and three established full-reference metrics: PSNR, SSIM, and four-scale VIF. The videos must use the same prompt, seed, geometry, frame count, sampling parameters, and frame rate. Lower normalized RMSE is better; higher PSNR, SSIM, and VIF are better.
 
+The native tf-kernel quality run compared with the checked-in BF16 reference measured normalized RMSE `0.067524`, PSNR `23.410877 dB`, SSIM `0.908088`, and mean VIF `0.408686`.
+
 ## Notes
 
-- Quality NVFP4 intentionally leaves temporal attention, cross-attention, conditioning and output projections in BF16. Full W4A4 caused visible frame-to-frame illumination instability in validation.
+- Quality NVFP4 quantizes every FFN Linear through tf-kernel and leaves temporal/cross attention, conditioning, and output projections in BF16. Full W4A4 is available for kernel coverage, but should be quality-checked against the aligned BF16 reference before deployment.
+- `tf-kernel` also contains a SageAttention3 FP4 kernel, but its packed Q/K/V layout is not the standard LTX attention contract; this integration does not silently substitute it for LTX attention.
+- The opt-in `telefuser.ops.enable_ltx_tf_kernel_nvfp4_attention` adapter is available for experiments with checkpoints whose rotary, mask, and cross-attention semantics match SageAttention3. Validate the generated video against BF16 before enabling it in a production profile.
 - Mean-luminance variation is only an auxiliary flicker diagnostic. Use the BF16-reference metrics above for quantization fidelity.

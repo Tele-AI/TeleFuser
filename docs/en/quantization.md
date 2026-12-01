@@ -9,28 +9,28 @@ Quantization stores or computes selected tensors at lower precision. In TeleFuse
 For symmetric integer quantization, TeleFuser's offline converter uses:
 
 $$
-s = \frac{\max |x|}{127}, \qquad
-q = \mathrm{clamp}\left(\mathrm{round}\left(\frac{x}{s}\right), -128, 127\right),
-\qquad \hat{x} = s q.
+s = \\frac{\\max |x|}{127}, \\qquad
+q = \\mathrm{clamp}\\left(\\mathrm{round}\\left(\\frac{x}{s}\\right), -128, 127\\right),
+\\qquad \\hat{x} = s q.
 $$
 
 The scale can cover a tensor, an output channel, a token, or a small block. Smaller groups usually reduce error, but require more scale values and more complicated kernels.
 
-| Granularity | TeleFuser example |
-| --- | --- |
-| Per-tensor | ComfyUI INT8/FP8 conversion |
-| Per-output-channel | Offline INT8/FP8 weights and `LinearFP8` weights |
-| Per-token | `LinearFP8`, LiveAct, and LingBot FP8 activations |
-| Per-block | MXFP and NVFP4 conversion kernels |
+| Granularity        | TeleFuser example                                 |
+| ------------------ | ------------------------------------------------- |
+| Per-tensor         | ComfyUI INT8/FP8 conversion                       |
+| Per-output-channel | Offline INT8/FP8 weights and `LinearFP8` weights  |
+| Per-token          | `LinearFP8`, LiveAct, and LingBot FP8 activations |
+| Per-block          | MXFP and NVFP4 conversion kernels                 |
 
 ## Available paths
 
-| Path | Precision | Entry point |
-| --- | --- | --- |
-| TorchAO online quantization | W8A8 or weight-only W8A16 | `QuantType.TORCHAO_FP8` |
-| bitsandbytes online quantization | NF4 weight-only, W4A16 | `QuantType.BNB_NF4` |
-| Scaled FP8 checkpoint | FP8 weights and dynamic FP8 activations, W8A8 | `torch_dtype=torch.float8_e4m3fn` |
-| Offline checkpoint conversion | INT8, FP8, MXFP4/6/8, or NVFP4 weights | `tools/convert/converter.py` |
+| Path                             | Precision                                     | Entry point                       |
+| -------------------------------- | --------------------------------------------- | --------------------------------- |
+| TorchAO online quantization      | W8A8 or weight-only W8A16                     | `QuantType.TORCHAO_FP8`           |
+| bitsandbytes online quantization | NF4 weight-only, W4A16                        | `QuantType.BNB_NF4`               |
+| Scaled FP8 checkpoint            | FP8 weights and dynamic FP8 activations, W8A8 | `torch_dtype=torch.float8_e4m3fn` |
+| Offline checkpoint conversion    | INT8, FP8, MXFP4/6/8, or NVFP4 weights        | `tools/convert/converter.py`      |
 
 `QuantType` also contains formats that are not connected to generic online model loading. An enum value alone is not evidence that a model implements that path.
 
@@ -120,9 +120,9 @@ This path is different from TorchAO. A compatible checkpoint already contains E4
 For each row, scaled FP8 follows the same absmax idea:
 
 $$
-s = \frac{\max |x|}{\mathrm{max}(\mathrm{E4M3FN})}, \qquad
-q = \mathrm{cast}_{\mathrm{E4M3FN}}\left(
-\mathrm{clamp}\left(\frac{x}{s}, f_{\min}, f_{\max}\right)\right).
+s = \\frac{\\max |x|}{\\mathrm{max}(\\mathrm{E4M3FN})}, \\qquad
+q = \\mathrm{cast}_{\\mathrm{E4M3FN}}\\left(
+\\mathrm{clamp}\\left(\\frac{x}{s}, f_{\\min}, f\_{\\max}\\right)\\right).
 $$
 
 Load only a checkpoint that follows TeleFuser's expected weight and scale layout:
@@ -165,6 +165,17 @@ must implement the same layout and GEMM.
 
 ## Other quantized data paths
 
+- **TeleFuser native NVFP4:** `telefuser.ops.tf_kernel_nvfp4_linear.NVFP4Linear`
+  uses `tf_kernel.scaled_fp4_quant` for dynamic activations and packed weights,
+  then dispatches `tf_kernel.cutlass_scaled_fp4_mm`. It is W4A4 compute, does not
+  use TorchAO, and keeps packed DiT weights resident on GPU. The LTX quality
+  profile applies it to FFN projections; attention softmax, rotary, normalization,
+  and VAE remain BF16 because the available FP4 attention kernel has a
+  SageAttention3-specific layout.
+- **FP4 attention adapter:** `tf_kernel_nvfp4_attention` and
+  `enable_ltx_tf_kernel_nvfp4_attention` expose that SageAttention3 path in
+  TeleFuser's `[B, L, H, D]` convention. It is opt-in because model-specific
+  rotary, masking, and cross-attention semantics must be validated first.
 - **LiveAct FP8:** wraps Linear layers with `tf_kernel` dynamic W8A8 GEMM. Weights are cached in FP8 and activations are quantized per token.
 - **LingBot-Video MoE FP8:** quantizes expert weights per output channel and routed activations per row, then uses `torch._scaled_mm`.
 - **SageAttention:** all three TeleFuser variants quantize Q/K to INT8. `2_8_16` uses FP16 P/V, while `2_8_8` and its SM90 variant use FP8 P/V. These kernels do not change model weights.
@@ -175,16 +186,16 @@ must implement the same layout and GEMM.
 Use the same prompt, input, seed, scheduler, and inference steps as the BF16 baseline. Check all of the following:
 
 1. The log reports a non-zero number of converted Linear layers.
-2. Optional backends pass a real `torch.inference_mode()` forward; a successful import alone is insufficient.
-3. Peak loading memory and steady-state VRAM are measured separately.
-4. Latency is measured after warmup with CUDA synchronization or CUDA events.
-5. Generated images or videos are compared with the baseline; successful execution alone is not an accuracy test.
+1. Optional backends pass a real `torch.inference_mode()` forward; a successful import alone is insufficient.
+1. Peak loading memory and steady-state VRAM are measured separately.
+1. Latency is measured after warmup with CUDA synchronization or CUDA events.
+1. Generated images or videos are compared with the baseline; successful execution alone is not an accuracy test.
 
 For operator comparisons, useful error measures are:
 
 $$
-E_{\max} = \max |y_q-y|, \qquad
-E_{\mathrm{rel}} = \frac{\lVert y_q-y \rVert_2}{\lVert y \rVert_2}.
+E\_{\\max} = \\max |y_q-y|, \\qquad
+E\_{\\mathrm{rel}} = \\frac{\\lVert y_q-y \\rVert_2}{\\lVert y \\rVert_2}.
 $$
 
 Relevant tests include `tests/unit/quantize/test_quantized_linear.py` and `tests/unit/models/test_lingbot_video_moe.py`.

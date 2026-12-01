@@ -10,9 +10,9 @@ import torch
 from telefuser.core.base_stage import BaseStage
 from telefuser.core.config import ModelRuntimeConfig, QuantKernelBackend, QuantType
 from telefuser.core.module_manager import ModuleManager
-from telefuser.ops.torchao_nvfp4_linear import (
-    enable_torchao_nvfp4_triton,
-    replace_linear_layers_with_torchao_nvfp4,
+from telefuser.ops.tf_kernel_nvfp4_linear import (
+    NVFP4GemmOptions,
+    replace_linear_layers_with_tf_kernel_nvfp4,
 )
 from telefuser.platforms import current_platform
 
@@ -30,16 +30,21 @@ class LTXVideo2BGenerationStage(BaseStage):
         if quant.enabled:
             if quant.quant_type != QuantType.NVFP4:
                 raise NotImplementedError("LTX-Video 2B supports NVFP4 or BF16")
-            if quant.kernel_backend not in {QuantKernelBackend.AUTO, QuantKernelBackend.TORCHAO}:
-                raise NotImplementedError("LTX-Video 2B NVFP4 currently uses the TorchAO backend")
-            self.nvfp4_linear_count = replace_linear_layers_with_torchao_nvfp4(
+            if quant.kernel_backend not in {QuantKernelBackend.AUTO, QuantKernelBackend.TF_KERNEL}:
+                raise NotImplementedError("LTX-Video 2B NVFP4 uses the TeleFuser tf-kernel backend")
+            # Move the DiT once, materialize packed FP4 weights in-place, then
+            # discard the BF16 source. No layer-wise CPU/GPU swapping occurs.
+            self.pipeline.transformer.to(self.device)
+            self.nvfp4_linear_count = replace_linear_layers_with_tf_kernel_nvfp4(
                 self.pipeline.transformer,
                 include_names=quant.quantize_modules,
                 exclude_names=quant.skip_modules,
+                options=NVFP4GemmOptions(
+                    fp16_weight_storage="discard",
+                    materialize_on_wrap=True,
+                ),
             )
-            self.pipeline.transformer.to(self.device)
             self.pipeline.vae.to(self.device)
-            enable_torchao_nvfp4_triton(self.pipeline.transformer)
             self.pipeline.vae.use_framewise_decoding = True
         else:
             # Official Diffusers offload order: text_encoder -> transformer -> VAE.

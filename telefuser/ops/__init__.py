@@ -30,6 +30,17 @@ from .normalization import (
     modulate,
 )
 from .rotary import apply_qk_norm_rope_neox, apply_rotary_emb
+from .tf_kernel_nvfp4_attention import (
+    LTXNVFP4AttentionProcessor,
+    enable_ltx_tf_kernel_nvfp4_attention,
+    tf_kernel_nvfp4_attention,
+)
+from .tf_kernel_nvfp4_linear import (
+    NVFP4GemmOptions,
+    NVFP4Linear,
+    count_tf_kernel_nvfp4_layers,
+    replace_linear_layers_with_tf_kernel_nvfp4,
+)
 
 __all__ = [
     # Base classes
@@ -57,4 +68,12 @@ __all__ = [
     "apply_rotary_emb",
     "apply_qk_norm_rope_neox",
     "silu_and_mul_reuse_input",
+    # Native Blackwell NVFP4
+    "NVFP4GemmOptions",
+    "NVFP4Linear",
+    "count_tf_kernel_nvfp4_layers",
+    "replace_linear_layers_with_tf_kernel_nvfp4",
+    "tf_kernel_nvfp4_attention",
+    "LTXNVFP4AttentionProcessor",
+    "enable_ltx_tf_kernel_nvfp4_attention",
 ]

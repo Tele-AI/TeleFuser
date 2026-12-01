@@ -12,7 +12,7 @@ from pathlib import Path
 import torch
 
 SUPPORTED_TARGETS = {"AUTO", "ALL", "SM80", "SM90", "SM100"}
-REQUIRED_TORCH_VERSION = "2.11.0"
+MINIMUM_TORCH_VERSION = (2, 11)
 MINIMUM_CUDA_VERSION = (12, 8)
 
 
@@ -38,9 +38,13 @@ def validate_build_environment(target_sm: str) -> list[str]:
     if sys.version_info < (3, 10):
         errors.append(f"Python 3.10 or newer is required, found {sys.version.split()[0]}")
 
-    torch_version = torch.__version__.split("+", maxsplit=1)[0]
-    if torch_version != REQUIRED_TORCH_VERSION:
-        errors.append(f"PyTorch {REQUIRED_TORCH_VERSION} is required, found {torch.__version__}")
+    torch_version_text = torch.__version__.split("+", maxsplit=1)[0]
+    torch_version = tuple(int(part) for part in torch_version_text.split(".")[:2])
+    if torch_version < MINIMUM_TORCH_VERSION:
+        errors.append(
+            f"PyTorch {MINIMUM_TORCH_VERSION[0]}.{MINIMUM_TORCH_VERSION[1]} or newer is required, "
+            f"found {torch.__version__}"
+        )
     if torch.version.cuda is None:
         errors.append("The selected PyTorch installation does not provide CUDA support")
 
