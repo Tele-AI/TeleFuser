@@ -12,6 +12,22 @@ def _fake_tf_kernel() -> SimpleNamespace:
     return SimpleNamespace(FP4_AVAILABLE=True)
 
 
+def test_activation_quantization_is_cached_per_tensor() -> None:
+    calls = 0
+
+    class FakeKernel:
+        def scaled_fp4_quant(self, value: torch.Tensor, scale: torch.Tensor):
+            nonlocal calls
+            calls += 1
+            return value, scale
+
+    inputs = torch.randn(2, 16)
+    first = nvfp4._quantize_activation(inputs, 16, FakeKernel())
+    second = nvfp4._quantize_activation(inputs, 16, FakeKernel())
+    assert calls == 1
+    assert first is second
+
+
 def test_nvfp4_requires_native_tf_kernel(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(nvfp4, "tf_kernel", None)
     with pytest.raises(ImportError, match="tf-kernel is required"):
