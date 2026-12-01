@@ -162,9 +162,7 @@ class NVFP4Linear(nn.Module):
         shape = x_fp.shape
         x_2d = x_fp.reshape(-1, self.in_features).contiguous()
         self._weight_ready(x_2d.device)
-        input_fp4, input_scale, input_global_scale = _quantize_activation(
-            x_2d, self.in_features, self._tf_kernel
-        )
+        input_fp4, input_scale, input_global_scale = _quantize_activation(x_2d, self.in_features, self._tf_kernel)
         alpha = 1.0 / (input_global_scale * self.weight_global_scale)
         output_dtype = x_fp.dtype
         output = self._tf_kernel.cutlass_scaled_fp4_mm(
