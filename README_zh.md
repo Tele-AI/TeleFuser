@@ -252,7 +252,9 @@ telefuser/
 | Pipeline | 任务 | 说明 |
 |----------|------|------|
 | `WanVideo` (Wan2.1 / Wan2.2) | T2V, I2V, FL2V | 主力视频生成家族，含异步和服务示例，见 [examples/wan_video/README.md](examples/wan_video/README.md) |
+| `PAN2` | T2V, I2V | 原生 PAN2 集成，支持 SP、TP、FP8 GEMM 和 Sol-Attn，见 [examples/pan2/README.md](examples/pan2/README.md) |
 | `LTX Video` | I2V + Audio | 统一音视频生成，见 [examples/ltx_video/README.md](examples/ltx_video/README.md) |
+| `LTX-Video 2B` | T2V | 通过 [examples/ltx_video_2b/README.md](examples/ltx_video_2b/README.md) 提供 NVFP4 和 BF16 单卡配置 |
 | `LTX-2.5 Distilled` | T2V, I2V + Audio | 基于 ModuleManager 的六阶段 Pipeline，支持 1/2/4 张 H100 的 Ulysses SP，见 [examples/ltx25_distilled/README.md](examples/ltx25_distilled/README.md) |
 | `MiniMax H3` | T2VA, FL2VA, Ref2VA + Audio | 本地 768p 联合音视频生成，见 [examples/minimax_h3/README.md](examples/minimax_h3/README.md) |
 | `LongCat-Video` | T2V, I2V, VC | 长视频生成与续写，见 [examples/longcat_video/README.md](examples/longcat_video/README.md) |

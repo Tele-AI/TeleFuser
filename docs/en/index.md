@@ -73,7 +73,9 @@ Reusable stages, model configs, schedulers, and pipeline orchestration.
 |-------|-------|-------------|
 | [WanVideo (Wan2.1 / Wan2.2)](/TeleFuser/cookbook/wan-video/) | T2V, I2V, FL2V | Video generation and editing |
 | [LTX Video](/TeleFuser/cookbook/ltx23/) | I2V + Audio | Video generation with audio |
+| [LTX-Video 2B](/TeleFuser/cookbook/ltx-video-2b/) | T2V | Single-GPU text-to-video with the NVFP4 and BF16 profiles |
 | [LTX-2.5 Distilled](/TeleFuser/cookbook/ltx25-distilled/) | T2V, I2V + Audio | ModuleManager-backed six-stage pipeline with 1/2/4-H100 Ulysses SP |
+| [PAN2](/TeleFuser/cookbook/pan2/) | T2V, I2V | Text-to-video and first-frame image-to-video with SP, TP, FP8, and Sol-Attn |
 | [MiniMax H3](/TeleFuser/cookbook/minimax-h3/) | T2VA, FL2VA, Ref2VA + Audio | Local 768p joint audio-video generation |
 | [FlashVSR](/TeleFuser/cookbook/flashvsr/) | VSR | Video super-resolution |
 | [SwiftVR](/TeleFuser/cookbook/swiftvr/) | Causal video restoration | Stateful restoration with BF16, compile, FP8Linear, Ulysses SP, and stage-parallel options |

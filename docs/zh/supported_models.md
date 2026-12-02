@@ -20,7 +20,9 @@ ModelScope 地址、所需文件、支持任务、硬件假设及可运行命令
 | --- | --- | --- |
 | [WanVideo](/TeleFuser/zh/cookbook/wan-video/) | T2V、I2V、FL2V | 单机和批量服务 |
 | [LTX-2.3](/TeleFuser/zh/cookbook/ltx23/) | 带音频的 I2V | 单机和批量服务 |
+| [LTX-Video 2B](/TeleFuser/zh/cookbook/ltx-video-2b/) | T2V | 单卡 NVFP4 和 BF16 配置 |
 | [LTX-2.5 Distilled](/TeleFuser/zh/cookbook/ltx25-distilled/) | 带音频的 T2V 和 I2V | 单机和多 GPU |
+| [PAN2](/TeleFuser/zh/cookbook/pan2/) | T2V 和 I2V | 单机 SP、TP、FP8 和 Sol-Attn |
 | [MiniMax H3](/TeleFuser/zh/cookbook/minimax-h3/) | T2VA、FL2VA、Ref2VA | 单机和批量服务 |
 | [LingBot-Video](/TeleFuser/zh/cookbook/lingbot-video/) | T2I、T2V、TI2V、精修 | 单机和多 GPU |
 | [LongCat-Video](/TeleFuser/zh/cookbook/longcat-video/) | T2V、I2V、续写 | 单机和批量服务 |

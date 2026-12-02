@@ -22,7 +22,9 @@ by the selected guide before changing optimization settings.
 | --- | --- | --- |
 | [WanVideo](/TeleFuser/cookbook/wan-video/) | T2V, I2V, FL2V | Standalone and batch service |
 | [LTX-2.3](/TeleFuser/cookbook/ltx23/) | I2V with audio | Standalone and batch service |
+| [LTX-Video 2B](/TeleFuser/cookbook/ltx-video-2b/) | T2V | Standalone NVFP4 and BF16 profiles |
 | [LTX-2.5 Distilled](/TeleFuser/cookbook/ltx25-distilled/) | T2V and I2V with audio | Standalone and multi-GPU |
+| [PAN2](/TeleFuser/cookbook/pan2/) | T2V and I2V | Standalone with SP, TP, FP8, and Sol-Attn |
 | [MiniMax H3](/TeleFuser/cookbook/minimax-h3/) | T2VA, FL2VA, Ref2VA | Standalone and batch service |
 | [LingBot-Video](/TeleFuser/cookbook/lingbot-video/) | T2I, T2V, TI2V, refinement | Standalone and multi-GPU |
 | [LongCat-Video](/TeleFuser/cookbook/longcat-video/) | T2V, I2V, continuation | Standalone and batch service |

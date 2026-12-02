@@ -72,7 +72,9 @@ AdaTaylorCache 和运行时缓存控制，面向重复生成工作负载。
 |------|------|------|
 | [WanVideo (Wan2.1 / Wan2.2)](/TeleFuser/zh/cookbook/wan-video/) | T2V, I2V, FL2V | 视频生成和编辑 |
 | [LTX Video](/TeleFuser/zh/cookbook/ltx23/) | I2V + Audio | 视频生成 + 音频 |
+| [LTX-Video 2B](/TeleFuser/zh/cookbook/ltx-video-2b/) | T2V | 支持 NVFP4 和 BF16 配置的单卡文生视频 |
 | [LTX-2.5 Distilled](/TeleFuser/zh/cookbook/ltx25-distilled/) | T2V、I2V + Audio | 基于 ModuleManager 的六阶段流水线，支持 1/2/4 张 H100 的 Ulysses SP |
+| [PAN2](/TeleFuser/zh/cookbook/pan2/) | T2V、I2V | 支持 SP、TP、FP8 和 Sol-Attn 的文生视频与首帧图生视频 |
 | [MiniMax H3](/TeleFuser/zh/cookbook/minimax-h3/) | T2VA, FL2VA, Ref2VA + Audio | 本地 768p 音视频联合生成 |
 | [FlashVSR](/TeleFuser/zh/cookbook/flashvsr/) | VSR | 视频超分辨率 |
 | [SwiftVR](/TeleFuser/zh/cookbook/swiftvr/) | 因果视频修复 | 支持 BF16、torch.compile、FP8Linear、Ulysses SP 和 stage-parallel |
