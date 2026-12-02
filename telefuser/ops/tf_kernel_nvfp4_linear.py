@@ -76,6 +76,62 @@ def _quantize_activation(x: torch.Tensor, in_features: int, kernel):
     return cached
 
 
+def _native_scaled_fp4_mm(
+    input_fp4: torch.Tensor,
+    weight_fp4: torch.Tensor,
+    input_scale: torch.Tensor,
+    weight_scale: torch.Tensor,
+    alpha: torch.Tensor,
+    output_dtype: torch.dtype,
+) -> torch.Tensor | None:
+    """Use PyTorch's Blackwell-native FP4 MM when it is available.
+
+    PyTorch dispatches this to the SM100/SM120 native scaled-MM kernel.  The
+    packed operands and scale tensors are still produced by tf-kernel; this
+    adapter only avoids the slower per-call CUTLASS object setup in older
+    tf-kernel SM120 builds.  Unsupported shapes fall back to tf-kernel below.
+    """
+    scaled_mm = getattr(torch, "_scaled_mm", None)
+    fp4_dtype = getattr(torch, "float4_e2m1fn_x2", None)
+    fp8_dtype = getattr(torch, "float8_e4m3fn", None)
+    if scaled_mm is None or fp4_dtype is None or fp8_dtype is None:
+        return None
+    m, packed_k = input_fp4.shape
+    n = weight_fp4.shape[0]
+    k = packed_k * 2
+    if m % 128 or k % 64 or n % 64:
+        return None
+    try:
+        # The tensor-core ABI expects B as a non-contiguous transposed view and
+        # scale matrices in the 128x64 swizzled shape. No numeric dequantize is
+        # performed here.
+        a = input_fp4.view(fp4_dtype)
+        b = weight_fp4.t().view(fp4_dtype)
+        scale_a = input_scale.reshape((m + 127) // 128 * 32, (k + 63) // 64 * 16).view(fp8_dtype)
+        # Weight scales are stored for the original [N, K] matrix.  The
+        # scaled-mm ABI consumes the blocked B scale matrix in that original
+        # logical order even though B's packed data is transposed.
+        weight_scale_rows = (n + 127) // 128 * 32
+        weight_scale_cols = (k + 63) // 64 * 16
+        scale_b = weight_scale.flatten().view(weight_scale_rows, weight_scale_cols).view(fp8_dtype)
+        output = scaled_mm(
+            a,
+            b,
+            scale_a,
+            scale_b,
+            out_dtype=output_dtype,
+            use_fast_accum=False,
+        )
+        # PyTorch's scale_result argument uses the inverse convention for
+        # this ABI. Apply the NVFP4 global scales explicitly, matching the
+        # tf-kernel epilogue and TorchAO's reference implementation.
+        return output * alpha.to(output_dtype)
+    except (RuntimeError, ValueError):
+        # Keep tf-kernel as the portable native-FP4 fallback for unsupported
+        # PyTorch/CUDA combinations and irregular dimensions.
+        return None
+
+
 class NVFP4Linear(nn.Module):
     """Drop-in Linear using tf-kernel dynamic-activation W4A4 GEMM.
 
@@ -165,7 +221,7 @@ class NVFP4Linear(nn.Module):
         input_fp4, input_scale, input_global_scale = _quantize_activation(x_2d, self.in_features, self._tf_kernel)
         alpha = 1.0 / (input_global_scale * self.weight_global_scale)
         output_dtype = x_fp.dtype
-        output = self._tf_kernel.cutlass_scaled_fp4_mm(
+        output = _native_scaled_fp4_mm(
             input_fp4,
             self.weight_fp4,
             input_scale,
@@ -173,6 +229,15 @@ class NVFP4Linear(nn.Module):
             alpha,
             output_dtype,
         )
+        if output is None:
+            output = self._tf_kernel.cutlass_scaled_fp4_mm(
+                input_fp4,
+                self.weight_fp4,
+                input_scale,
+                self.weight_scale,
+                alpha,
+                output_dtype,
+            )
         bias = self.bias
         if bias is None and self.linear is not None:
             bias = self.linear.bias
