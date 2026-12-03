@@ -16,6 +16,7 @@ from telefuser.utils.logging import logger
 from .config import FeatureCacheConfig, ModelRuntimeConfig, WeightOffloadType
 
 if TYPE_CHECKING:
+    from telefuser.core.base_model import BaseModel
     from telefuser.metrics import StageMetricContext
 
 F = TypeVar("F", bound=Callable[..., Any])
@@ -84,6 +85,9 @@ def with_model_offload(model_names: list[str]) -> Callable[[F], F]:
 class BaseStage(ABC):
     """Base class for pipeline stages with model lifecycle management."""
 
+    # Stages that modify frozen parameters during inference can opt out.
+    _share_cpu_weights = True
+
     def __init__(self, name: str, model_runtime_config: ModelRuntimeConfig) -> None:
         self.name = name
         self.model_runtime_config = model_runtime_config
@@ -96,6 +100,20 @@ class BaseStage(ABC):
         self.model_names: list[str] = []
         self.onload_models_flag = False
         self._metrics_hook: StageMetricContext | None = None
+
+    def _replicated_offload_models(self) -> tuple[tuple[BaseModel, ModelRuntimeConfig], ...]:
+        """Resolve the current stage models after parallelization and compilation."""
+        if not self._share_cpu_weights:
+            return ()
+        models = []
+        for name in self.model_names:
+            model = getattr(self, name, None)
+            if callable(getattr(model, "_retain_shared_cpu_parameters", None)):
+                models.append((model, self._runtime_config_for_model(name)))
+        return tuple(models)
+
+    def _runtime_config_for_model(self, name: str) -> ModelRuntimeConfig:
+        return self.model_runtime_config
 
     def enable_metrics(self, registry: Any | None = None) -> None:
         """Enable metrics collection for this stage.
@@ -142,9 +160,9 @@ class BaseStage(ABC):
 
     def onload_models(self) -> None:
         """Load models to device."""
-        pin_memory = self.model_runtime_config.offload_config.pin_cpu_memory
         for model_name in self.model_names:
             if hasattr(self, model_name):
+                pin_memory = self._runtime_config_for_model(model_name).offload_config.pin_cpu_memory
                 model = getattr(self, model_name)
                 if hasattr(model, "onload_device"):
                     model.onload_device(self.device, non_blocking=pin_memory)
@@ -153,9 +171,9 @@ class BaseStage(ABC):
 
     def offload_models(self) -> None:
         """Offload models from device."""
-        pin_memory = self.model_runtime_config.offload_config.pin_cpu_memory
         for model_name in self.model_names:
             if hasattr(self, model_name):
+                pin_memory = self._runtime_config_for_model(model_name).offload_config.pin_cpu_memory
                 model = getattr(self, model_name)
                 if hasattr(model, "offload_device"):
                     model.offload_device(pin_memory=pin_memory)

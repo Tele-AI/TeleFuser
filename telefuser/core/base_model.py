@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 import torch
@@ -38,6 +39,7 @@ class BaseModel(torch.nn.Module):
         self._use_pinned_memory: bool = True
         # Persistent pinned CPU parameter mirror for zero-D2H inference offload
         self._cpu_pinned_param_cache: dict[str, torch.Tensor] = {}
+        self._shared_cpu_params: dict[torch.nn.Parameter, torch.Tensor] = {}
         # Feature cache (lazy initialization)
         self._feature_cache: BaseFeatureCache | None = None
         self._ulysses_communicator: UlyssesCommunicator | None = None
@@ -81,6 +83,21 @@ class BaseModel(torch.nn.Module):
         except Exception:
             pass
 
+    def _retain_shared_cpu_parameters(self) -> Iterable[torch.Tensor]:
+        """Keep the original storage of frozen parameters in a replicated inference worker."""
+        if not self.training:
+            self._shared_cpu_params = {
+                param: param.detach()
+                for param in self.parameters()
+                if type(param) is torch.nn.Parameter
+                and not param.requires_grad
+                and param.device.type == "cpu"
+                and param.layout == torch.strided
+                and param.is_shared()
+            }
+
+        return self._shared_cpu_params.values()
+
     def onload_device(self, device: torch.device, non_blocking: bool | None = None) -> None:
         """Load model to specified device.
 
@@ -112,6 +129,10 @@ class BaseModel(torch.nn.Module):
         if use_non_blocking and not self.training:
             for name, param in self.named_parameters():
                 if param.device.type == "cpu":
+                    source = self._shared_cpu_params.get(param)
+                    if source is not None:
+                        param.data = source.to(device, non_blocking=True)
+                        continue
                     cached = self._cpu_pinned_param_cache.get(name)
                     if cached is None or cached.shape != param.shape or cached.dtype != param.dtype:
                         cached = param.data if param.data.is_pinned() else param.data.pin_memory()
@@ -150,11 +171,17 @@ class BaseModel(torch.nn.Module):
 
         # Standard offload: move all tensors to CPU
         use_pin_memory = pin_memory if pin_memory is not None else self._use_pinned_memory
+        # Rebind read-only weights before moving rank-local parameters and mutable buffers.
+        if not self.training:
+            for param, source in self._shared_cpu_params.items():
+                param.data = source
         if use_pin_memory:
             from telefuser.offload import move_tensors_to_pinned_cpu
 
             uncached_params = []
             for name, param in self.named_parameters():
+                if not self.training and param in self._shared_cpu_params:
+                    continue
                 cached = self._cpu_pinned_param_cache.get(name)
                 if (
                     not self.training

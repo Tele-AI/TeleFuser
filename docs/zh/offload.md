@@ -13,6 +13,10 @@ TeleFuser 支持四种卸载策略，通过 `WeightOffloadType` 配置：
 | `SEQUENTIAL_CPU_OFFLOAD` | 前向传播时逐层卸载 | 显存严重受限 |
 | `ASYNC_CPU_OFFLOAD` | 带预取的异步逐层卸载 | 速度和内存的最佳平衡 |
 
+## 多卡推理中的共享 CPU 权重
+
+在单机 CUDA 上使用 CFG 或序列并行及 `MODEL_CPU_OFFLOAD` 时，stage 默认从 `model_names` 中识别支持共享卸载的模型，同一 pipeline 副本的多个 rank 复用冻结参数的共享 CPU 存储。推理期间会更新冻结权重的 stage 可以设置 `_share_cpu_weights = False`。启用 `pin_cpu_memory` 后，每个 worker 在初始化时将共享存储原地注册为 CUDA 锁页内存，退出时注销。关闭锁页或注册失败时，各 rank 仍使用同一份普通共享权重。Wan 的两个专家分别遵循各自的 offload 配置。
+
 ## 异步 CPU 卸载
 
 `ASYNC_CPU_OFFLOAD` 是大多数场景推荐的策略。它使用 `AsyncOffloadManager` 来：

@@ -24,6 +24,7 @@ import torch.multiprocessing as mp
 from torch.multiprocessing.spawn import ProcessContext
 
 from telefuser.core.base_stage import BaseStage
+from telefuser.offload.model_offload import SharedWeightRegistration
 from telefuser.platforms import BasePlatform, CpuPlatform, current_platform, requires_host_tensor_queue, resolve_device
 from telefuser.platforms.hccl import reserve_hccl_ports
 from telefuser.utils.logging import logger
@@ -86,6 +87,7 @@ def _worker_loop(
     kwargs = None
     stage_inputs = None
     y = None
+    registrations = SharedWeightRegistration()
     try:
         parallel_config = stage.model_runtime_config.parallel_config
         # Avoid host-wide launch pools in every spawned CUDA worker, including
@@ -132,6 +134,8 @@ def _worker_loop(
                 device_id=device if device.type != "cpu" else None,
             )
             stage.parallel_models()
+            if platform.device_type == "cuda" and torch.version.cuda is not None:
+                registrations.prepare(stage._replicated_offload_models())
 
         while True:
             data = queue_in[rank].get()
@@ -195,6 +199,7 @@ def _worker_loop(
         y = None
         if platform.device_type != "cpu":
             platform.synchronize()
+            registrations.close()
             platform.ipc_collect()
         gc.collect()
         platform.empty_cache()

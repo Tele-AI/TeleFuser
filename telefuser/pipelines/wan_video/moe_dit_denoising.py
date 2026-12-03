@@ -227,17 +227,19 @@ class MoeDitDenoisingStage(BaseStage):
         saved_steps_set = frozenset(saved_steps)
         latent_states_dict: dict[int, torch.Tensor] = {}
 
+        pin_high = self.dit_high_runtime_config.offload_config.pin_cpu_memory
+        pin_low = self.dit_low_runtime_config.offload_config.pin_cpu_memory
         start_in_dit_low = effective_start_step > 0 and timesteps[effective_start_step] < boundary_t
 
         if start_in_dit_low:
             # Cached latent is past the MoE boundary timestep; skip dit_high entirely.
             if self.dit_high_cpu_offload and self.dit_high_onload_flag:
                 logger.info("offload dit high (skip past MoE boundary)")
-                self.dit_high.offload_device()
+                self.dit_high.offload_device(pin_memory=pin_high)
                 self.dit_high_onload_flag = False
             if self.dit_low_cpu_offload or (not self.dit_low_onload_flag):
                 logger.info(f"onload dit low to {self.device}")
-                self.dit_low.onload_device(self.device)
+                self.dit_low.onload_device(self.device, non_blocking=pin_low)
                 self.dit_low_onload_flag = True
             dit = self.dit_low
             cfg_scale = cfg_scale_low
@@ -258,7 +260,7 @@ class MoeDitDenoisingStage(BaseStage):
             )
             if self.dit_high_cpu_offload or (not self.dit_high_onload_flag):
                 logger.info(f"onload dit high to {self.device}")
-                self.dit_high.onload_device(self.device)
+                self.dit_high.onload_device(self.device, non_blocking=pin_high)
                 self.dit_high_onload_flag = True
             dit = self.dit_high
             cfg_scale = cfg_scale_high
@@ -276,10 +278,10 @@ class MoeDitDenoisingStage(BaseStage):
             if (not start_in_dit_low) and timestep < boundary_t and dit is self.dit_high:
                 if self.dit_high_cpu_offload:
                     logger.info("offload dit high")
-                    self.dit_high.offload_device()
+                    self.dit_high.offload_device(pin_memory=pin_high)
                 if self.dit_low_cpu_offload or (not self.dit_low_onload_flag):
                     logger.info(f"onload dit low to {self.device}")
-                    self.dit_low.onload_device(self.device)
+                    self.dit_low.onload_device(self.device, non_blocking=pin_low)
                     self.dit_low_onload_flag = True
                 dit = self.dit_low
                 cfg_scale = cfg_scale_low
@@ -339,7 +341,7 @@ class MoeDitDenoisingStage(BaseStage):
             )
         if self.dit_low_cpu_offload:
             logger.info("offload dit low")
-            self.dit_low.offload_device()
+            self.dit_low.offload_device(pin_memory=pin_low)
 
         if latent_data is not None:
             latent_payload = {
@@ -349,6 +351,9 @@ class MoeDitDenoisingStage(BaseStage):
             }
             return latents, latent_payload
         return latents
+
+    def _runtime_config_for_model(self, name: str) -> ModelRuntimeConfig:
+        return self.dit_low_runtime_config if name == "dit_low" else self.dit_high_runtime_config
 
     def parallel_models(self):
         """Configure parallel processing for both DiT models."""

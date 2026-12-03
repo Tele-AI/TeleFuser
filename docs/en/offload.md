@@ -13,6 +13,10 @@ TeleFuser supports four offloading strategies, configured via `WeightOffloadType
 | `SEQUENTIAL_CPU_OFFLOAD` | Layer-by-layer offloading during forward pass | Severe memory constraints |
 | `ASYNC_CPU_OFFLOAD` | Asynchronous layerwise offloading with prefetching | Best balance of speed and memory |
 
+## Shared CPU weights in multi-GPU inference
+
+With `MODEL_CPU_OFFLOAD`, CFG or sequence parallel workers on one CUDA host reuse the shared CPU storage of frozen parameters by default. The stage discovers models supporting this offload path through `model_names`. A stage that updates frozen weights during inference can set `_share_cpu_weights = False`. This sharing applies within one pipeline replica. With `pin_cpu_memory=True`, each worker registers that storage with CUDA during initialization and releases its registrations on shutdown. Disabling pinning or a registration failure uses the same pageable shared weights. Each Wan expert follows its own offload configuration.
+
 ## Async CPU Offload
 
 `ASYNC_CPU_OFFLOAD` is the recommended strategy for most scenarios. It uses `AsyncOffloadManager` to:
