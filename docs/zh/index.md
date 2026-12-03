@@ -19,6 +19,12 @@ description: >-
 <span class="tf-badge">Ray distributed</span>
 </div>
 
+## 最新动态
+
+- **MiniMax H3 Image** 现已支持文生图和参考图编辑，并支持 Sol-Attn、FP8、序列/张量并行及 Sol 自动调度。见 [MiniMax H3 Image Cookbook](/TeleFuser/zh/cookbook/minimax-h3-image/)。
+- **LTX-Video 2B** 新增面向 Blackwell GPU 的单卡 NVFP4 推理路径。见 [LTX-Video 2B Cookbook](/TeleFuser/zh/cookbook/ltx-video-2b/)。
+- **PAN2** 支持结合 SP/TP、FP8 和 Sol-Attn 的文生视频与首帧图生视频。见 [PAN2 Cookbook](/TeleFuser/zh/cookbook/pan2/)。
+
 </section>
 
 ## 运行时能力
@@ -89,6 +95,7 @@ AdaTaylorCache 和运行时缓存控制，面向重复生成工作负载。
 | [Qwen-Image](/TeleFuser/zh/cookbook/qwen-image/) | T2I, Edit | 图像生成和编辑 |
 | [Z-Image](/TeleFuser/zh/cookbook/z-image/) | T2I | 图像生成 |
 | [Flux2 Klein](/TeleFuser/zh/cookbook/flux2-klein/) | T2I | 图像生成 |
+| [MiniMax H3 Image](/TeleFuser/zh/cookbook/minimax-h3-image/) | T2I、参考图编辑 | 文生图和参考图编辑 |
 
 ### 视觉语言动作
 

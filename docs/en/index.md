@@ -30,6 +30,12 @@ built for continuous pipelines, distributed GPU execution, and production servic
 
 Continuous execution, stateful sessions, and bidirectional control loops.
 </div>
+
+## Latest News
+
+- **MiniMax H3 Image** now supports text-to-image generation and reference-image editing with Sol-Attn, FP8, sequence/tensor parallelism, and automatic Sol dispatch. See the [MiniMax H3 Image cookbook](/TeleFuser/cookbook/minimax-h3-image/).
+- **LTX-Video 2B** adds a single-GPU NVFP4 path for Blackwell GPUs. See the [LTX-Video 2B cookbook](/TeleFuser/cookbook/ltx-video-2b/).
+- **PAN2** supports text-to-video and first-frame image-to-video with SP/TP, FP8, and Sol-Attn. See the [PAN2 cookbook](/TeleFuser/cookbook/pan2/).
 <div class="feature-card" markdown>
 **[Parallel Inference](parallel.md)**
 
@@ -90,6 +96,7 @@ Reusable stages, model configs, schedulers, and pipeline orchestration.
 | [Qwen-Image](/TeleFuser/cookbook/qwen-image/) | T2I, Edit | Image generation and editing |
 | [Z-Image](/TeleFuser/cookbook/z-image/) | T2I | Image generation |
 | [Flux2 Klein](/TeleFuser/cookbook/flux2-klein/) | T2I | Image generation |
+| [MiniMax H3 Image](/TeleFuser/cookbook/minimax-h3-image/) | T2I, Reference Edit | Text-to-image generation and reference-image editing |
 
 ### Vision-Language-Action
 

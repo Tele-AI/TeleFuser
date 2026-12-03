@@ -179,13 +179,6 @@ pages:
       zh: MiniMax H3 图像模型验证记录
     sources:
       en: examples/minimax_h3_image/VALIDATION.md
-  - slug: pan2
-    category: video-generation
-    title:
-      en: PAN2
-      zh: PAN2 视频生成
-    sources:
-      en: examples/pan2/README.md
   - slug: pan2-validation
     category: video-generation
     title:

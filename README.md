@@ -25,6 +25,8 @@ runtime path, supported workloads, and reproducible real-time gate.
 
 ## News 📰
 
+- ✨ **2026-12-03**: Added **MiniMax H3 Image** text-to-image generation and reference-image editing with Sol-Attn,
+  FP8, sequence/tensor parallelism, and automatic Sol dispatch. See the [MiniMax H3 Image examples](examples/minimax_h3_image/README.md).
 - ✨ **2026-11-24**: Wan2.2-TI2V-5B now runs text-to-video inference on Ascend 910B with BF16 and model CPU offload.
   The [Ascend guide](https://github.com/Tele-AI/TeleFuser/blob/ed6c682a03b8266b08e0f3b75311972d8deaeed4/docs/en/ascend_910b.md)
   covers Docker setup and inference on one, two, or four cards.

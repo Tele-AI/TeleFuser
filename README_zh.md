@@ -24,6 +24,8 @@ TeleFuser 是一个开源的多模态生成与世界模型流式推理和服务�
 
 ## News 📰
 
+- ✨ **2026-12-03**：新增 **MiniMax H3 Image** 文生图和参考图编辑，支持 Sol-Attn、FP8、序列/张量并行及
+  Sol 自动调度。见 [MiniMax H3 Image 示例](examples/minimax_h3_image/README.md)。
 - ✨ **2026-11-24**：Wan2.2-TI2V-5B 支持在昇腾 910B 上使用 BF16 和模型级 CPU 卸载运行文生视频推理。
   [昇腾部署指南](https://github.com/Tele-AI/TeleFuser/blob/ed6c682a03b8266b08e0f3b75311972d8deaeed4/docs/zh/ascend_910b.md) 提供 Docker 环境搭建及单卡、双卡和四卡推理步骤。
 - ✨ **2026-11-13**：新增 **PAN2** 文生视频和首帧图生视频，支持组合使用序列并行与张量并行，可选用 FP8 线性层和 BF16 Sol-Attn。见 [PAN2 示例](examples/pan2/README.md)。
