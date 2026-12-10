@@ -345,3 +345,46 @@ bash -n \
   benchmarks/telefuser_aiperf/scripts/run_sglang_lingbot_world_v2_4gpu.sh \
   benchmarks/telefuser_aiperf/scripts/run_vla_structured_bench.sh
 ```
+
+## Run manifest (machine-readable results)
+
+A benchmark contract records *what to test*; a **run manifest** records *what was measured*. The
+emitter lives in [`telefuser_aiperf/manifest.py`](telefuser_aiperf/manifest.py) and is pure
+standard library — emitting, digesting and validating a manifest requires no AIPerf runtime, no
+GPU and no TeleFuser dependency.
+
+A manifest captures: the immutable build (repository + commit), model and serving-configuration
+references (paths + digests, never weights), accelerator/driver/runtime versions, workload
+dimensions, the measurement window, metric names with units and aggregation semantics, the
+outcome, and artifact digests. Streaming runs record `queue_time`, `time_to_first_output` and
+`end_to_end_latency` as separate metrics instead of merging them into one latency number.
+
+Manifests are **payload-free by construction**: `validate_payload_free()` rejects any
+manifest carrying prompt/media/credential/customer keys before it can be written, so manifests
+are safe to share and review. The JSON schema is
+[`schemas/run-manifest-v1.schema.json`](schemas/run-manifest-v1.schema.json); a filled-in
+example is [`manifests/example-run-manifest.json`](manifests/example-run-manifest.json).
+
+```python
+from telefuser_aiperf.manifest import build_manifest, write_manifest
+
+manifest = build_manifest(
+    benchmark={"name": "telefuser_aiperf_video", "contract_version": "v1"},
+    build={"repository": "...", "commit": "<git sha>"},
+    model={"model": "Wan2.1-I2V-14B-480P"},
+    environment={"accelerator": "4x H100 80GB", "runtime": {"torch": "2.6.0"}},
+    workload={"requests": 32, "resolution": "832x480", "frames": 81},
+    measurement={"window_start": "...", "window_end": "..."},
+    metrics=[{"name": "end_to_end_latency", "unit": "s", "value": 6.95, "aggregation": "mean"}],
+    outcome={"status": "completed", "completed_requests": 32, "failed_requests": 0},
+)
+digest = write_manifest(manifest, "runs/manifest.json")  # returns sha256 of the manifest
+```
+
+Run the manifest tests from the repository root (no AIPerf environment required):
+
+```bash
+python3 -m pytest benchmarks/telefuser_aiperf/tests/test_manifest.py -q
+```
+
+A manifest documents a run; it does not imply certification or a performance guarantee.

@@ -145,6 +145,9 @@ docs/**/modelzoo.md
 !tests/assets/ltx25/official_guitar_man.png
 *.csv
 *.json
+# Run manifest schema and examples are machine-readable artifacts, not generated output
+!benchmarks/telefuser_aiperf/schemas/*.json
+!benchmarks/telefuser_aiperf/manifests/*.json
 *.jpg
 *.MP3
 *.mp3

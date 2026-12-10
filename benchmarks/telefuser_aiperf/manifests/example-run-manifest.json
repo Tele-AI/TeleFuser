@@ -1,0 +1,64 @@
+{
+  "manifest_version": "v1",
+  "benchmark": {
+    "name": "telefuser_aiperf_video",
+    "contract_version": "v1",
+    "contract_path": "benchmarks/telefuser_aiperf/benchmark_contract.yaml",
+    "contract_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "build": {
+    "repository": "https://github.com/Tele-AI/TeleFuser",
+    "commit": "e6c2f77000000000000000000000000000000000",
+    "dirty": false,
+    "package_version": "0.3.0"
+  },
+  "model": {
+    "model": "Wan2.1-I2V-14B-480P",
+    "model_family": "wan_video",
+    "implementation": "telefuser",
+    "serving_config_path": "benchmarks/telefuser_aiperf/configs/video_generation_wan21_i2v_480p_compare.yaml",
+    "serving_config_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "environment": {
+    "accelerator": "4x H100 80GB",
+    "driver": "550.54.15",
+    "runtime": {
+      "torch": "2.6.0",
+      "cuda": "12.8"
+    }
+  },
+  "workload": {
+    "requests": 32,
+    "resolution": "832x480",
+    "frames": 81,
+    "inference_steps": 40,
+    "fps": 16
+  },
+  "measurement": {
+    "generated_at": "2026-12-10T14:00:00+00:00",
+    "window_start": "2026-12-10T13:58:12+00:00",
+    "window_end": "2026-12-10T14:02:47+00:00",
+    "warmup_requests": 2,
+    "aggregation": "mean over completed requests"
+  },
+  "metrics": [
+    { "name": "queue_time", "unit": "s", "value": 0.42, "aggregation": "mean", "phase": "queue" },
+    { "name": "time_to_first_output", "unit": "s", "value": 3.18, "aggregation": "mean", "phase": "first_output" },
+    { "name": "end_to_end_latency", "unit": "s", "value": 6.95, "aggregation": "mean", "phase": "end_to_end" },
+    { "name": "request_throughput", "unit": "req/s", "value": 0.115, "aggregation": "mean" },
+    { "name": "success_rate", "unit": "ratio", "value": 1.0, "aggregation": "mean" }
+  ],
+  "outcome": {
+    "status": "completed",
+    "completed_requests": 32,
+    "failed_requests": 0
+  },
+  "artifacts": [
+    {
+      "path": "benchmarks/telefuser_aiperf/manifests/example-run-manifest.json",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "role": "result_table"
+    }
+  ],
+  "notes": "Example manifest with placeholder digests; values are illustrative only and do not imply certification or a performance guarantee."
+}
