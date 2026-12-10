@@ -153,7 +153,7 @@ def load_model_weights(model_path: str, model_type: str) -> dict[str, torch.Tens
     elif model_type == "pytorch":
         # Load pytorch format (.pt, .pth)
         if model_path.endswith((".pt", ".pth")):
-            checkpoint = torch.load(model_path, map_location="cpu")
+            checkpoint = torch.load(model_path, map_location="cpu", weights_only=True)
 
             # Handle possible nested structure
             if isinstance(checkpoint, dict):

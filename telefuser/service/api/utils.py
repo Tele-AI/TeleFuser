@@ -116,7 +116,7 @@ class TensorTransporter:
         """Load tensor from base64 string."""
         tensor_bytes = base64.b64decode(tensor_base64)
         with io.BytesIO(tensor_bytes) as buffer:
-            return self.to_device(torch.load(buffer), device)
+            return self.to_device(torch.load(buffer, weights_only=True), device)
 
 
 class ImageTransporter:
