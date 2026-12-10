@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Tele-AI/TeleFuser/blob/main/benchmarks/telefuser_aiperf/schemas/run-manifest-v1.schema.json",
+  "title": "TeleFuser AIPerf Run Manifest",
+  "description": "Payload-free, machine-readable record of one benchmark run: build, model and serving configuration references, environment, workload dimensions, measurement window, metrics with units and aggregation semantics, outcome, and artifact digests. Companion to the benchmark contract (which records what to test); the manifest records what was measured.",
+  "type": "object",
+  "required": ["manifest_version", "benchmark", "build", "model", "environment", "workload", "measurement", "metrics", "outcome"],
+  "additionalProperties": false,
+  "properties": {
+    "manifest_version": { "const": "v1" },
+    "benchmark": {
+      "type": "object",
+      "description": "Reference to the benchmark contract that governed this run.",
+      "required": ["name", "contract_version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "description": "Stable benchmark target id from the contract (e.g. telefuser_aiperf_video)." },
+        "contract_version": { "type": "string" },
+        "contract_path": { "type": "string", "description": "Repository-relative path of the contract file." },
+        "contract_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Digest of the contract file actually used." }
+      }
+    },
+    "build": {
+      "type": "object",
+      "description": "Immutable identity of the code under test.",
+      "required": ["repository", "commit"],
+      "additionalProperties": false,
+      "properties": {
+        "repository": { "type": "string" },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+        "dirty": { "type": "boolean", "description": "True if the working tree had uncommitted changes." },
+        "package_version": { "type": "string" }
+      }
+    },
+    "model": {
+      "type": "object",
+      "description": "Model and serving configuration references (references only, never weights).",
+      "required": ["model"],
+      "additionalProperties": false,
+      "properties": {
+        "model": { "type": "string" },
+        "model_family": { "type": "string" },
+        "serving_config_path": { "type": "string" },
+        "serving_config_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "implementation": { "type": "string", "description": "e.g. telefuser, diffusers, sglang_diffusion." }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "description": "Accelerator, driver and runtime versions observed on the run host.",
+      "required": ["accelerator"],
+      "additionalProperties": true,
+      "properties": {
+        "accelerator": { "type": "string", "description": "e.g. '4x H100 80GB', 'Ascend 910B x2', 'cpu'." },
+        "driver": { "type": "string" },
+        "runtime": { "type": "object", "description": "Free-form runtime versions, e.g. {\"torch\": \"2.6.0\", \"cuda\": \"12.8\"}." },
+        "host": { "type": "string", "description": "Optional coarse host identity; avoid sensitive hostnames." }
+      }
+    },
+    "workload": {
+      "type": "object",
+      "description": "Workload dimensions, aligned with the contract's workload section.",
+      "additionalProperties": true,
+      "properties": {
+        "requests": { "type": "integer", "minimum": 1 },
+        "resolution": { "type": "string" },
+        "frames": { "type": "integer" },
+        "inference_steps": { "type": "integer" },
+        "fps": { "type": "number" },
+        "duration_s": { "type": "number" }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "description": "When and how the measurement happened.",
+      "required": ["generated_at"],
+      "additionalProperties": false,
+      "properties": {
+        "generated_at": { "type": "string", "format": "date-time", "description": "UTC ISO-8601 time the manifest was emitted." },
+        "window_start": { "type": "string", "format": "date-time" },
+        "window_end": { "type": "string", "format": "date-time" },
+        "warmup_requests": { "type": "integer", "minimum": 0 },
+        "aggregation": { "type": "string", "description": "Default aggregation semantics, e.g. 'mean over completed requests'." }
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "description": "One entry per metric. Streaming runs should emit queue_time, time_to_first_output and end_to_end_latency as separate entries instead of merging them into one latency number.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "unit", "value"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "description": "Stable metric id, e.g. request_latency, end_to_end_latency, success_rate." },
+          "unit": { "type": "string", "description": "e.g. s, ms, req/s, ratio. Use '1' for dimensionless." },
+          "value": { "type": ["number", "string"], "description": "Aggregated value; string allowed for exact fractions." },
+          "aggregation": { "type": "string", "description": "e.g. mean, p50, p99, max — overrides measurement.aggregation for this metric." },
+          "phase": { "type": "string", "description": "For streaming metrics: queue, first_output, end_to_end." }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "description": "What happened, without implying certification or a performance guarantee.",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["completed", "partial", "failed", "aborted"] },
+        "completed_requests": { "type": "integer", "minimum": 0 },
+        "failed_requests": { "type": "integer", "minimum": 0 },
+        "notes": { "type": "string" }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "description": "Digests of files produced or consumed by the run (logs, configs, result tables) — digests only, never payloads.",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "role": { "type": "string", "description": "e.g. result_table, raw_log, config." }
+        }
+      }
+    },
+    "notes": { "type": "string", "description": "Free-form human notes (top level)." }
+  }
+}
