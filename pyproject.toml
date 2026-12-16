@@ -135,6 +135,7 @@ where = ["."]
 include = ["telefuser*"]
 
 [tool.setuptools.package-data]
+"telefuser.models.vidu_s3" = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "audio_vae/LICENSE*", "audio_vae/NOTICE", "video_vae/LICENSE*", "video_vae/NOTICE"]
 "telefuser.kernel.sol_attn" = [
     "THIRD_PARTY_NOTICES.md",
     "sm100/LICENSE.flash-attention",
