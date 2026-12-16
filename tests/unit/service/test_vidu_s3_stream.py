@@ -8,7 +8,7 @@ import pytest
 from examples.vidu_s3.common import pipeline_config
 from telefuser.core.config import ModelRuntimeConfig
 from telefuser.pipelines.vidu_s3 import ViduS3Pipeline, ViduS3PipelineConfig
-
+from tools.validation.benchmark_vidu_s3 import compare_frames
 
 MODULE_PATH = Path(__file__).parents[3] / "examples" / "vidu_s3" / "vidu_s3_stream.py"
 
@@ -57,3 +57,13 @@ def test_stream_service_uses_native_pipeline():
     assert service.pipeline is None
     service.start()
     service.stop()
+
+
+def test_quality_comparison_requires_aligned_rgb_videos():
+    reference = __import__("numpy").zeros((2, 8, 8, 3), dtype="uint8")
+    result = compare_frames(reference, reference.copy())
+    assert result["frames"] == 2
+    assert result["psnr_db"] == 99.0
+    assert result["ssim"] == 1.0
+    with pytest.raises(ValueError, match="aligned"):
+        compare_frames(reference, reference[:1])

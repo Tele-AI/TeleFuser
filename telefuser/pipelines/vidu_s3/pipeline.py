@@ -197,6 +197,7 @@ class ViduS3Pipeline(BasePipeline):
         seed: int,
     ) -> Iterator[ViduS3Chunk]:
         avatar = self.config.task == "avatar"
+        request_started = time.perf_counter()
         if not prompt or not prompt.strip():
             raise ValueError("A nonempty prompt or prompt timeline is required")
         prepared_at = time.perf_counter()
@@ -244,6 +245,7 @@ class ViduS3Pipeline(BasePipeline):
         previous_caption = -1
         emitted = latent_start = 0
         head = None
+        prefill_seconds = 0.0
         for index in range(count):
             started = time.perf_counter()
             at = max(0, index - 1) * 0.5 if avatar else 0.0
@@ -273,6 +275,7 @@ class ViduS3Pipeline(BasePipeline):
             backbone_seconds = time.perf_counter() - started
             if avatar and index == 0:
                 head = low
+                prefill_seconds = backbone_seconds
                 continue
             window = torch.cat((head, low), dim=2) if head is not None else low
             head = None
@@ -299,10 +302,12 @@ class ViduS3Pipeline(BasePipeline):
                 wave = aligned[..., emitted * 2000 : (emitted + len(frames)) * 2000]
             metrics = {
                 "conditioning_seconds": prepared_seconds if emitted == 0 else 0.0,
+                "backbone_prefill_seconds": prefill_seconds if emitted == 0 else 0.0,
                 "backbone_seconds": backbone_seconds,
                 "refiner_seconds": refine_seconds,
                 "decode_seconds": decode_seconds,
                 "chunk_seconds": time.perf_counter() - started,
+                "first_chunk_seconds": time.perf_counter() - request_started if emitted == 0 else 0.0,
             }
             yield ViduS3Chunk(frames, wave, index - 1 if avatar else index, emitted, metrics)
             emitted += len(frames)
