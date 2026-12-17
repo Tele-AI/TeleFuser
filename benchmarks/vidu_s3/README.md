@@ -16,11 +16,16 @@ The `ViduS3Chunk.runtime_metrics` fields are the raw stage facts. Aggregate them
 Run the same workload through BF16 and the official packed backend, then compare aligned decoded RGB frames:
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 python tools/validation/benchmark_vidu_s3.py \
-  --model-root /path/to/model_root --task avatar --variant mini --gpu-num 1 \
-  --image /path/to/avatar.png --audio /path/to/audio.wav \
-  --prompt "A person speaks to camera." --duration 1 --seed 42 \
+CUDA_VISIBLE_DEVICES=0,1,2,3 python tools/validation/benchmark_vidu_s3.py \
+  --model-root /path/to/model_root --task avatar --variant mini --gpu-num 4 --stage-placement \
+  --image examples/vidu_s3/assets/avatar_example_image.png \
+  --audio examples/vidu_s3/assets/avatar_example_audio.wav \
+  --prompt "A person speaks to the camera." --duration 0.5 --resolution 384 --seed 42 \
+  --warmup 1 \
   --output-dir work_dirs/vidu_s3_benchmark
 ```
 
-The command writes `bf16.mp4`, `int8.mp4`, and `benchmark.json` with load time, generation time, generated FPS, first/steady chunk facts, peak allocated/reserved VRAM, PSNR, and SSIM.
+Four-GPU stage placement uses GPU 0 for text/audio, GPU 1 for backbone, GPU 2 for refiner, and GPU 3 for video VAE.
+The command writes `bf16.mp4`, `int8.mp4`, and `benchmark.json` with load time, generation time, generated FPS,
+first/steady chunk facts, per-device peak allocated/reserved VRAM, PSNR, and SSIM. Editing can be run with the full
+included source video and official prompt; omit `--duration` to process all 720 frames.

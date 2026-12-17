@@ -25,7 +25,7 @@ The model implementation is adapted from the official Vidu S3 repository at comm
 | Pro backbone | Supported | BF16 or official W4A8 exported checkpoint backend; TP4 path is wired |
 | Attention backend | Supported | Uses TeleFuser `AttentionConfig` and public attention ops |
 | Feature cache | Unsupported | Causal KV state is model-owned and is not substituted with AdaTaylor cache |
-| CPU offload | Unsupported | Resident stage state is required for causal chunk execution |
+| CPU offload | Partial | Causal backbone/refiner/VAE workers stay resident; sequential stage offload is not wired yet |
 | Server API | Supported | Native server-push adapter through existing `stream-serve` contract |
 
 ## Requirements
@@ -57,16 +57,25 @@ reproducible test inputs; model weights are downloaded separately.
 
 ## Quick Start
 
-Run an official sample through the native TeleFuser pipeline:
+Run the official Avatar sample through the native TeleFuser pipeline:
 
 ```bash
 python examples/vidu_s3/vidu_s3_generate.py \
   --task avatar --variant mini --model-root /path/to/model_root \
   --official-assets examples/vidu_s3/assets \
-  --duration 1 --output work_dirs/vidu-s3-avatar.mp4
+  --duration 0.5 --output work_dirs/vidu-s3-avatar.mp4
 ```
 
-For Editing, use `--task editing` and the same `--official-assets` directory. Custom inputs are accepted with
+Run the official 30-second Editing sample without a duration cap to process the complete source video:
+
+```bash
+python examples/vidu_s3/vidu_s3_generate.py \
+  --task editing --variant mini --model-root /path/to/model_root \
+  --official-assets examples/vidu_s3/assets \
+  --output work_dirs/vidu-s3-editing.mp4
+```
+
+An explicit `--duration` caps Editing input for a quick smoke. Custom inputs are accepted with
 `--image/--audio` for Avatar or `--video/--reference-image` for Editing.
 
 ## Serving
@@ -98,4 +107,20 @@ for chunk in pipe.stream(prompt, image=image, audio=audio, duration=1.0):
 
 ## Performance
 
-No GPU performance or quality measurements are included yet. The local GPU is reserved for another higher-priority task. Run the benchmark after obtaining permission to use the GPU and record the exact Vidu S3 commit, checkpoint export, TeleFuser commit, GPU topology, CUDA/PyTorch versions, prompt, seed, resolution, duration, first-chunk latency, steady chunk latency, generated FPS, peak VRAM, and output quality checks.
+Measured on four NVIDIA H100 80 GB GPUs at 576x1024, seed 42, one warmup, and fixed INT8 refiner:
+
+| Task | Backbone | Frames | Generation (s) | Generated FPS | Peak backbone memory (GiB) |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Avatar | BF16 | 25 | 2.24 | 11.15 | 28.66 |
+| Avatar | INT8 | 25 | 2.55 | 9.81 | 17.40 |
+| Editing | BF16 | 720 | 96.65 | 7.45 | 22.82 |
+| Editing | INT8 | 720 | 93.50 | 7.70 | 15.85 |
+
+INT8 reduced backbone peak allocation by about 39% in both workloads. It was slower for Avatar and slightly faster
+for the full Editing workload. INT8 versus BF16 decoded-video comparisons were PSNR 40.23 dB / SSIM 0.9902 for
+Avatar and PSNR 25.33 dB / SSIM 0.9089 for Editing. Both workloads remain below real-time 24 FPS. The Editing
+quality run used the complete official prompt and 720-frame source; the extracted frames show the reference
+character and beach background replacement while preserving source motion.
+
+The command in `tools/validation/benchmark_vidu_s3.py` reproduces these measurements. The public Vidu export
+provides an INT8 refiner, so the BF16/INT8 comparison changes the backbone backend while keeping the refiner fixed.

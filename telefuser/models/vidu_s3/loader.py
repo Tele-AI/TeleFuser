@@ -39,7 +39,8 @@ class ViduS3Component(BaseModel):
                 options.update(
                     path=str(root / f"refiner/{self.task}/quantized"),
                     cp_group=group,
-                    gemm_backend="bf16" if self.gemm_backend == "bf16" else "int8",
+                    # The public refiner export contains packed INT8 weights.
+                    gemm_backend="int8",
                 )
             backend = build_vidu_s3_model(options, task=self.task)
         elif self.role == "text":

@@ -51,7 +51,11 @@ class ViduS3ServerPushService:
             audio=request.get("audio"),
             video=request.get("video"),
             reference_images=tuple(request.get("reference_images", ())),
-            duration=float(request.get("duration_s", 1.0)),
+            duration=(
+                float(request["duration_s"])
+                if request.get("duration_s") is not None
+                else (1.0 if request.get("task", "avatar") == "avatar" else None)
+            ),
             resolution=request.get("resolution", "512"),
             seed=int(request.get("seed", 42)),
         )

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
+import tempfile
 from pathlib import Path
 
 from examples.vidu_s3.common import pipeline_config
@@ -22,7 +24,7 @@ def main() -> None:
     parser.add_argument("--audio", type=Path)
     parser.add_argument("--video", type=Path)
     parser.add_argument("--reference-image", type=Path, action="append", default=[])
-    parser.add_argument("--duration", type=float, default=1.0)
+    parser.add_argument("--duration", type=float)
     parser.add_argument("--resolution", default="512")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--gpu-num", type=int, default=1)
@@ -43,6 +45,8 @@ def main() -> None:
             args.prompt = (assets / "editing_example_prompt.txt").read_text()
     if not args.prompt:
         parser.error("Provide --prompt or --official-assets")
+    if args.task == "avatar" and args.duration is None:
+        args.duration = 1.0
     config = pipeline_config(
         args.task, args.variant, args.gpu_num, attn_impl=args.attn_impl, gemm_backend=args.gemm_backend
     )
@@ -58,11 +62,41 @@ def main() -> None:
             resolution=args.resolution,
             seed=args.seed,
         )
-        save_video(frames_from_video(result.video.permute(1, 0, 2, 3).unsqueeze(0)), args.output)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        video_frames = frames_from_video(result.video.permute(1, 0, 2, 3).unsqueeze(0))
         if result.audio is not None:
             import soundfile as sf
 
-            sf.write(args.output.with_suffix(".wav"), result.audio[0].T.numpy(), 48000, subtype="PCM_16")
+            with tempfile.TemporaryDirectory(prefix="vidu-s3-mux-", dir=args.output.parent) as directory:
+                directory = Path(directory)
+                video_path, audio_path = directory / "video.mp4", directory / "audio.wav"
+                save_video(video_frames, video_path)
+                sf.write(audio_path, result.audio[0].T.numpy(), 48000, subtype="PCM_16")
+                subprocess.run(
+                    [
+                        "ffmpeg",
+                        "-v",
+                        "error",
+                        "-y",
+                        "-i",
+                        str(video_path),
+                        "-i",
+                        str(audio_path),
+                        "-map",
+                        "0:v:0",
+                        "-map",
+                        "1:a:0",
+                        "-c:v",
+                        "copy",
+                        "-c:a",
+                        "aac",
+                        "-shortest",
+                        str(args.output),
+                    ],
+                    check=True,
+                )
+        else:
+            save_video(video_frames, args.output)
         args.output.with_suffix(".json").write_text(
             json.dumps({"chunks": result.runtime_metrics, "frames": len(result.video)}, indent=2)
         )

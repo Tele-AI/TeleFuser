@@ -167,7 +167,7 @@ class ViduS3Pipeline(BasePipeline):
         audio: str | Path | None = None,
         video: str | Path | None = None,
         reference_images: tuple[str | Path, ...] = (),
-        duration: float = 1.0,
+        duration: float | None = None,
         resolution: str = "512",
         seed: int = 42,
     ) -> Iterator[ViduS3Chunk]:
@@ -223,7 +223,8 @@ class ViduS3Pipeline(BasePipeline):
 
             if video is None or image is not None or audio is not None or len(reference_images) > 2:
                 raise ValueError("Editing requires video and at most two reference images")
-            pixels = load_editing_video(Path(video), resolution, max(1, round(duration * 24)))
+            frame_limit = max(1, round(duration * 24)) if duration is not None else None
+            pixels = load_editing_video(Path(video), resolution, frame_limit)
             expected, height, width = pixels.shape[-3:]
             target = max(9, expected)
             target += (1 - target) % 4

@@ -48,6 +48,8 @@ class ViduS3Stage(BaseStage):
                 backend.reset()
             if hasattr(backend, "streaming_decode_finish"):
                 backend.streaming_decode_finish()
+            if hasattr(backend, "streaming_encode_finish"):
+                backend.streaming_encode_finish()
 
 
 class ViduS3TextStage(ViduS3Stage):

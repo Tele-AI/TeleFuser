@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import shutil
 import subprocess
 from collections.abc import Sequence
 from io import BytesIO
@@ -164,20 +165,40 @@ def frames_from_video(video: torch.Tensor) -> np.ndarray:
 
 
 def save_video(frames: np.ndarray, path: str | Path, fps: int = 24) -> Path:
-    import imageio.v2 as imageio
-
     frames = np.asarray(frames)
-    width = frames.shape[2]
+    height, width = frames.shape[1:3]
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    imageio.mimsave(
-        path,
-        list(frames),
-        fps=fps,
-        codec="libx264",
-        macro_block_size=1,
-        ffmpeg_params=["-vf", watermark_filter(width), "-crf", "18"],
-    )
+    # System FFmpeg includes drawtext on supported hosts; bundled imageio builds
+    # can omit it. Keep the upstream AI-generated watermark in both cases.
+    executable = shutil.which("ffmpeg") or get_ffmpeg_exe()
+    command = [
+        executable,
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{width}x{height}",
+        "-r",
+        str(fps),
+        "-i",
+        "pipe:0",
+        "-an",
+        "-vf",
+        watermark_filter(width),
+        "-c:v",
+        "libx264",
+        "-crf",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
+        str(path),
+    ]
+    subprocess.run(command, input=np.ascontiguousarray(frames).tobytes(), check=True)
     return path
 
 

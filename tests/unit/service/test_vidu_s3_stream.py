@@ -50,6 +50,23 @@ def test_native_pipeline_exposes_framework_contract():
     assert hasattr(pipeline, "enable_metrics")
 
 
+def test_loader_selects_requested_backbone_checkpoint_format(tmp_path, monkeypatch):
+    from telefuser.models.vidu_s3.loader import ViduS3Component
+
+    seen = {}
+
+    def build(config, task):
+        seen.update(config)
+        return object()
+
+    import telefuser.models.vidu_s3.transformer as transformer
+
+    monkeypatch.setattr(transformer, "build_vidu_s3_model", build)
+    component = ViduS3Component(tmp_path, "backbone", "avatar", "mini", "bf16")
+    component.materialize(__import__("torch").device("cpu"))
+    assert seen["path"].endswith("avatar-mini/backbone/bf16")
+
+
 def test_stream_service_uses_native_pipeline():
     module = _module()
     service = module.get_service()
@@ -63,7 +80,8 @@ def test_quality_comparison_requires_aligned_rgb_videos():
     reference = __import__("numpy").zeros((2, 8, 8, 3), dtype="uint8")
     result = compare_frames(reference, reference.copy())
     assert result["frames"] == 2
-    assert result["psnr_db"] == 99.0
+    assert result["psnr_db"] is None
+    assert result["identical"] is True
     assert result["ssim"] == 1.0
     with pytest.raises(ValueError, match="aligned"):
         compare_frames(reference, reference[:1])
