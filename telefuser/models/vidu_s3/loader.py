@@ -28,8 +28,9 @@ class ViduS3Component(BaseModel):
 
             options: dict[str, Any] = {"role": self.role, "device": device, "dtype": "bf16"}
             if self.role == "backbone":
+                weight_format = "bf16" if self.gemm_backend == "bf16" else "quantized"
                 options.update(
-                    path=str(root / f"{self.task}-{self.variant}/backbone/quantized"),
+                    path=str(root / f"{self.task}-{self.variant}/backbone/{weight_format}"),
                     variant=self.variant,
                     gemm_backend=self.gemm_backend,
                 )

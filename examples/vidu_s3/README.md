@@ -49,6 +49,12 @@ Install the official model components and download checkpoints according to the 
 \-- lightvae/decoder.safetensors
 ```
 
+## Input Assets
+
+The official Avatar and Editing inputs are included under `examples/vidu_s3/assets/` with SHA-256 hashes in
+`examples/vidu_s3/assets/SHA256SUMS`. They are copied from the official Vidu S3 repository and are only used as
+reproducible test inputs; model weights are downloaded separately.
+
 ## Quick Start
 
 Run an official sample through the native TeleFuser pipeline:
@@ -56,7 +62,7 @@ Run an official sample through the native TeleFuser pipeline:
 ```bash
 python examples/vidu_s3/vidu_s3_generate.py \
   --task avatar --variant mini --model-root /path/to/model_root \
-  --official-assets /path/to/Vidu-S3/assets \
+  --official-assets examples/vidu_s3/assets \
   --duration 1 --output work_dirs/vidu-s3-avatar.mp4
 ```
 

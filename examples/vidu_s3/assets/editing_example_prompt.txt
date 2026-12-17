@@ -1,0 +1,24 @@
+# Multimodal Input Description
+<Video1>: The reference source video.
+<Image1>: A stylized female character for <Subject1>, with a softly shaded peach complexion, a tapered chin, large dark almond-shaped eyes, sharply winged black eyeliner, thick arched brows, and muted coral lips. Her short black bob has a deep side part, chin-length blunt ends, and loose strands sweeping across one side of her face. She wears a plain black crew-neck top, rendered in stylized 3D character portraiture with smooth skin shading and softly modeled forms.
+<Image2>: A sandy beach for <Scene1>, with a broad expanse of pale beige sand in the foreground, a thin band of white foam tracing the shore, and clear turquoise shallows deepening to blue farther out beneath a level horizon and cloudless blue sky, rendered in naturalistic coastal landscape photography.
+
+# Visual Style
+Render <Subject1> in the stylized 3D character portraiture style of <Image1> with smooth skin shading and softly modeled forms, and render <Scene1> in the naturalistic coastal landscape photography style of <Image2>. Coordinate the target character and background through compatible lighting, shadows, occlusion, and edge blending.
+
+# Static Description
+<Subject1>: A stylized female character with a softly shaded peach complexion, a tapered chin, large dark almond-shaped eyes, sharply winged black eyeliner, thick arched brows, and muted coral lips. Her short black bob has a deep side part, chin-length blunt ends, and loose strands sweeping across one side of her face. She wears a plain black crew-neck top.
+<Scene1>: A sandy beach with a broad expanse of pale beige sand in the foreground. A thin band of white foam traces the shore. Clear turquoise shallows deepen to blue farther out, meeting a straight, level horizon below a cloudless blue sky.
+
+# Retention Analysis
+<Image1>: attribute_transfer for visible target character identity and appearance only; not background, static pose or camera view.
+<Image2>: attribute_transfer for the visible target background environment and appearance; not reference people, foreground poses or camera view.
+<Subject1>: fully_preserved for the specified target character identity and appearance; replace the main character in <Video1> with <Subject1>, preserving source position, pose, orientation, motion, trajectory, interaction relationships and timing.
+<Scene1>: fully_preserved for the specified target environment content and appearance; replace the selected original background in <Video1> with <Scene1>, without requiring the original background geometry or layout to remain unchanged.
+<Video1>: fully_preserved for source motion, interaction relationships, camera movement, framing, action order and timing; the selected original character identity, character appearance and background are replaced. Preserve non-target subjects and objects outside the declared edit scope, allowing necessary local contour, occlusion, contact-shadow and edge-blending adjustments.
+
+# Shot Overview
+Replace the main character in <Video1> with <Subject1> from <Image1> and the background with <Scene1> from <Image2>. Outside the explicitly edited attributes, preserve original identities, other appearance, scene, motion, camera and timing.
+
+# Frame Overlays
+Preserve existing screen overlays outside the declared edit scope.
