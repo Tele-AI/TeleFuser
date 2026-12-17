@@ -1,0 +1,14 @@
+# Adapted from shengshu-ai/Vidu-S3 @ c03189aacaf4aed85d3cb26ef35ddae150c3086f.
+# See telefuser/models/vidu_s3/LICENSE and NOTICE for upstream terms.
+from __future__ import annotations
+
+from ..models.moe_backbone import ViduS3MoEBackbone
+from .base import ViduS3BackboneProcessor
+
+
+class ViduS3AvatarProBackbone(ViduS3BackboneProcessor):
+    MODEL_CLS = ViduS3MoEBackbone
+
+
+class ViduS3EditingProBackbone(ViduS3BackboneProcessor):
+    MODEL_CLS = ViduS3MoEBackbone

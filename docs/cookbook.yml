@@ -88,6 +88,13 @@ pages:
       zh: WanVideo
     sources:
       en: examples/wan_video/README.md
+  - slug: vidu-s3
+    category: video-generation
+    title:
+      en: Vidu S3
+      zh: Vidu S3
+    sources:
+      en: examples/vidu_s3/README.md
   - slug: longcat-video
     category: video-generation
     title:

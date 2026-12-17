@@ -1,0 +1,22 @@
+wan2_2.py is copied from Wan-Video/Wan2.2, and wvae/wan2_2.py is an adapted
+implementation of the same upstream VAE:
+https://github.com/Wan-Video/Wan2.2/blob/main/wan/modules/vae2_2.py
+
+Copyright 2024-2025 The Alibaba Wan Team Authors.
+Licensed under the Apache License, Version 2.0.
+See LICENSE.Apache-2.0 in this directory.
+
+Modifications by Shengshu Vidu S team:
+- wan2_2.py: safetensors checkpoint support in _video_vae().
+- wvae/wan2_2.py: safetensors loading, distributed execution, tiled and
+  streaming VAE processing, and inference optimizations.
+
+wvae/light_wan2_2.py uses the Wan-derived VAE implementation above and adds a
+loader for the pruned LightVAE decoder. The runtime front and four-GPU
+validation use the Wan encoder and this LightVAE decoder.
+
+The LightVAE decoder was initialized from pretrained Wan VAE weights and
+trained by the Shengshu Vidu S team.
+
+The LightVAE decoder weights are licensed under the Vidu S3 Community Model
+License Agreement (https://huggingface.co/GensPI/Vidu-S3/blob/main/LICENSE).
